@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小倉百人一首 雅〜MIYABI〜 学習・競技かるた</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 明朝体・ゴシック体 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        mincho: ['"Shippori Mincho"', 'serif'],
+                        sans: ['"Noto Sans JP"', 'sans-serif'],
+                    },
+                    colors: {
+                        washi: '#f7f4eb',
+                        washiDark: '#ede7d5',
+                        enji: '#8e2927',      // えんじ色（茜・臙脂）
+                        enjiLight: '#b33b39',
+                        matcha: '#3b5e3c',    // 抹茶色（取り札枠線）
+                        matchaLight: '#527d53',
+                        kin: '#c5a059',       // 金色
+                        kinLight: '#e3c685',
+                        sumi: '#231f20',      // 墨色
+                        sumiLight: '#4a4445',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 和紙風の背景テクスチャと基本スタイル */
+        body {
+            background-color: #f7f4eb;
+            background-image: 
+                radial-gradient(rgba(197, 160, 89, 0.08) 1px, transparent 0),
+                radial-gradient(rgba(59, 94, 60, 0.05) 1px, transparent 0);
+            background-size: 24px 24px;
+            background-position: 0 0, 12px 12px;
+            color: #231f20;
+            font-family: "Noto Sans JP", sans-serif;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* 縦書きレイアウト（競技かるた取り札用） */
+        .tategaki {
+            writing-mode: vertical-rl;
+            text-orientation: upright;
+            font-family: "Shippori Mincho", serif;
+            letter-spacing: 0.12em;
+            line-height: 1.45;
+        }
+
+        /* 取り札の美しいデザイン */
+        .torifuda {
+            background: linear-gradient(145deg, #fffdf9 0%, #f4efe1 100%);
+            border: 4px solid #3b5e3c;
+            box-shadow: 
+                inset 0 0 0 1.5px #c5a059,
+                0 4px 10px rgba(35, 31, 32, 0.14);
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, background 0.2s ease;
+            position: relative;
+        }
+
+        .torifuda:hover:not(:disabled) {
+            transform: translateY(-4px) scale(1.02);
+            box-shadow: 
+                inset 0 0 0 2px #c5a059,
+                0 10px 20px rgba(59, 94, 60, 0.25);
+            background: #ffffff;
+        }
+
+        .torifuda:active:not(:disabled) {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        /* 正解・お手つきアニメーション */
+        @keyframes correctFlash {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(197, 160, 89, 0.8); }
+            40% { transform: scale(1.06); box-shadow: 0 0 25px 8px rgba(197, 160, 89, 0.6); border-color: #c5a059; }
+            100% { transform: scale(0.95); opacity: 0.45; }
+        }
+
+        @keyframes wrongShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px) rotate(-1.5deg); border-color: #8e2927; background-color: #fee2e2; }
+            40% { transform: translateX(8px) rotate(1.5deg); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+
+        .fuda-correct {
+            animation: correctFlash 0.55s ease forwards;
+            pointer-events: none;
+        }
+
+        .fuda-wrong {
+            animation: wrongShake 0.4s ease;
+        }
+
+        .fuda-taken {
+            opacity: 0.25;
+            transform: scale(0.95);
+            pointer-events: none;
+            filter: grayscale(60%);
+        }
+
+        /* 読み上げ文字のフェードイン */
+        @keyframes charAppear {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .char-fade {
+            display: inline-block;
+            animation: charAppear 0.22s ease forwards;
+        }
+
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #ede7d5;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c5a059;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8e2927;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ヘッダーナビゲーション -->
+    <header class="bg-sumi text-washi border-b-4 border-kin shadow-md sticky top-0 z-40">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+            <button onclick="navigateTo('home')" class="flex items-center gap-3 text-left group focus:outline-none">
+                <div class="w-10 h-10 rounded-lg bg-enji border-2 border-kin flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform">
+                    <span class="font-mincho text-kinLight font-bold text-xl">雅</span>
+                </div>
+                <div>
+                    <h1 class="font-mincho text-lg sm:text-xl font-bold tracking-wider text-washi">小倉百人一首 <span class="text-kinLight text-sm sm:text-base">雅〜MIYABI〜</span></h1>
+                    <p class="text-[11px] text-washiDark/80 hidden sm:block">競技かるた風学習・暗記アプリ</p>
+                </div>
+            </button>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- 習得率バッジ -->
+                <div class="hidden md:flex items-center gap-2 bg-sumiLight/70 px-3 py-1.5 rounded-full border border-kin/40 text-xs">
+                    <span class="text-kinLight">習得済:</span>
+                    <span id="header-mastered-count" class="font-bold text-white">0 / 100首</span>
+                </div>
+
+                <!-- 効果音ミュート切替 -->
+                <button id="sound-toggle-btn" onclick="toggleMute()" class="p-2.5 rounded-lg bg-sumiLight hover:bg-enji transition-colors border border-kin/40 text-washi flex items-center gap-1.5 text-xs sm:text-sm" title="効果音のオン/オフ">
+                    <span id="sound-icon">🔊</span>
+                    <span class="hidden sm:inline" id="sound-label">効果音ON</span>
+                </button>
+
+                <!-- ホームへ戻るボタン -->
+                <button id="home-btn" onclick="navigateTo('home')" class="hidden px-3 py-2 rounded-lg bg-kin text-sumi font-bold text-xs sm:text-sm hover:bg-kinLight transition-colors shadow">
+                    メニューへ
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ領域 -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-3 sm:px-6 py-6">
+
+        <!-- ==================== 1. ホーム画面 ==================== -->
+        <section id="view-home" class="space-y-8">
+            <!-- ヒーローバナー -->
+            <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-enji via-[#731e1c] to-sumi text-washi p-6 sm:p-10 shadow-xl border-2 border-kin">
+                <div class="relative z-10 max-w-2xl space-y-4">
+                    <div class="inline-block px-3 py-1 rounded-full bg-kin/20 border border-kin/50 text-kinLight text-xs font-mincho tracking-widest">
+                        全百首完全収録・決まり字学習対応
+                    </div>
+                    <h2 class="font-mincho text-2xl sm:text-4xl font-bold leading-snug tracking-wide">
+                        いにしえの心に触れ、<br>百の歌をその手に。
+                    </h2>
+                    <p class="text-sm sm:text-base text-washi/90 leading-relaxed">
+                        競技かるたさながらの「取り札カルタ」、暗記に直結する「決まり字クイズ」、そして解説付きの「暗記帳」で、小倉百人一首を楽しくマスターしましょう。
+                    </p>
+                </div>
+                <!-- 装飾の扇・札モチーフ -->
+                <div class="hidden lg:flex absolute right-8 top-1/2 -translate-y-1/2 gap-3 opacity-90 pointer-events-none">
+                    <div class="w-20 h-32 rounded bg-washi border-4 border-matcha shadow-lg flex items-center justify-center p-2 transform -rotate-6">
+                        <span class="tategaki text-sumi font-bold text-xs">わがころもでは<br>つゆにぬれつつ</span>
+                    </div>
+                    <div class="w-20 h-32 rounded bg-washi border-4 border-matcha shadow-lg flex items-center justify-center p-2 transform rotate-3 translate-y-3">
+                        <span class="tategaki text-sumi font-bold text-xs">ころもほすてふ<br>あまのかぐやま</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 学習進捗サマリーバー -->
+            <div class="bg-white/80 backdrop-blur rounded-xl p-4 sm:p-5 border border-kin/50 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="flex items-center gap-3 w-full sm:w-auto">
+                    <div class="w-12 h-12 rounded-full bg-matcha/15 border-2 border-matcha flex items-center justify-center text-matcha font-mincho font-bold text-lg shrink-0">
+                        習
+                    </div>
+                    <div>
+                        <div class="text-xs text-sumiLight font-medium">あなたの百人一首 習得状況</div>
+                        <div class="font-mincho text-lg sm:text-xl font-bold text-sumi">
+                            <span id="home-mastered-count" class="text-enji text-2xl">0</span> / 100 首 習得済み
+                        </div>
+                    </div>
+                </div>
+                <div class="w-full sm:w-1/2">
+                    <div class="w-full bg-washiDark rounded-full h-3 overflow-hidden border border-kin/30">
+                        <div id="home-progress-bar" class="bg-gradient-to-r from-matcha to-kin h-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <div class="flex justify-between text-[11px] text-sumiLight mt-1">
+                        <span>初心者</span>
+                        <span>歌人見習い</span>
+                        <span>かるた名人</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 出題設定パネル（カルタ・クイズ共通設定） -->
+            <div class="bg-white/90 rounded-2xl p-5 sm:p-6 border-2 border-kin/60 shadow-md space-y-5">
+                <div class="flex items-center gap-2 border-b border-washiDark pb-3">
+                    <span class="w-2 h-6 bg-enji rounded-full"></span>
+                    <h3 class="font-mincho text-lg sm:text-xl font-bold text-sumi">出題範囲・設定</h3>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                    <!-- 出題範囲選択 -->
+                    <div>
+                        <label class="block text-xs font-bold text-sumiLight mb-1.5">出題範囲（歌番号・決まり字・復習）</label>
+                        <select id="setting-range" class="w-full p-3 rounded-xl bg-washi border-2 border-matcha/40 focus:border-matcha focus:outline-none font-medium text-sm sm:text-base">
+                            <option value="all">全100首からランダム出題</option>
+                            <option value="unmastered">★ 未習得（覚えた！未チェック）の歌のみ</option>
+                            <option value="1-20">1番 〜 20番（入門編）</option>
+                            <option value="21-40">21番 〜 40番</option>
+                            <option value="41-60">41番 〜 60番</option>
+                            <option value="61-80">61番 〜 80番</option>
+                            <option value="81-100">81番 〜 100番</option>
+                            <option value="kimari-1">一字決まり（7首：む・す・め・ふ・さ・ほ・せ）</option>
+                            <option value="kimari-2">二字決まり（42首）</option>
+                            <option value="kimari-3">三字決まり（37首）</option>
+                            <option value="kimari-4plus">四字〜六字決まり（14首）</option>
+                        </select>
+                    </div>
+
+                    <!-- 問題数選択 -->
+                    <div>
+                        <label class="block text-xs font-bold text-sumiLight mb-1.5">1プレイの出題数</label>
+                        <div class="grid grid-cols-3 gap-2" id="question-count-group">
+                            <button type="button" data-count="5" onclick="selectQuestionCount(5)" class="q-count-btn p-2.5 rounded-xl border-2 border-matcha bg-matcha text-white font-bold text-sm transition-all">5首</button>
+                            <button type="button" data-count="10" onclick="selectQuestionCount(10)" class="q-count-btn p-2.5 rounded-xl border-2 border-matcha/30 bg-washi text-sumi font-bold text-sm hover:border-matcha transition-all">10首</button>
+                            <button type="button" data-count="20" onclick="selectQuestionCount(20)" class="q-count-btn p-2.5 rounded-xl border-2 border-matcha/30 bg-washi text-sumi font-bold text-sm hover:border-matcha transition-all">20首</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3つのメインモード選択カード -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <!-- モード1：取り札カルタモード -->
+                <div class="bg-white rounded-2xl border-2 border-matcha shadow-lg overflow-hidden flex flex-col justify-between hover:shadow-xl transition-shadow">
+                    <div class="p-6 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="px-3 py-1 rounded-full bg-matcha/15 text-matcha font-bold text-xs">競技かるた風</span>
+                            <span class="text-2xl">🎴</span>
+                        </div>
+                        <h3 class="font-mincho text-xl font-bold text-sumi">取り札カルタモード</h3>
+                        <p class="text-xs sm:text-sm text-sumiLight leading-relaxed">
+                            読み上げられる上の句を見て、場に並んだ縦書きの取り札（下の句）を素早くタップ！お手つきに注意して高得点を目指しましょう。
+                        </p>
+                        <!-- 難易度選択 -->
+                        <div class="pt-2">
+                            <label class="block text-xs font-bold text-sumiLight mb-1.5">場の札枚数（難易度）</label>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button type="button" onclick="setKarutaDiff(4)" id="diff-btn-4" class="diff-btn py-2 px-1 rounded-lg border-2 border-enji bg-enji text-white text-xs font-bold">初級 4枚</button>
+                                <button type="button" onclick="setKarutaDiff(8)" id="diff-btn-8" class="diff-btn py-2 px-1 rounded-lg border-2 border-enji/30 bg-washi text-sumi text-xs font-bold hover:border-enji">中級 8枚</button>
+                                <button type="button" onclick="setKarutaDiff(12)" id="diff-btn-12" class="diff-btn py-2 px-1 rounded-lg border-2 border-enji/30 bg-washi text-sumi text-xs font-bold hover:border-enji">上級 12枚</button>
+                            </div>
+                        </div>
+                        <!-- 読み上げ速度選択 -->
+                        <div class="pt-1">
+                            <label class="block text-xs font-bold text-sumiLight mb-1.5">上の句の読み上げ速度</label>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button type="button" onclick="setYomiSpeed(320)" data-speed="320" class="yomi-speed-btn py-1.5 px-1 rounded-lg border-2 border-matcha/30 bg-washi text-sumi text-xs font-bold hover:border-matcha">超ゆっくり</button>
+                                <button type="button" onclick="setYomiSpeed(220)" data-speed="220" class="yomi-speed-btn py-1.5 px-1 rounded-lg border-2 border-matcha bg-matcha text-white text-xs font-bold">ゆっくり</button>
+                                <button type="button" onclick="setYomiSpeed(130)" data-speed="130" class="yomi-speed-btn py-1.5 px-1 rounded-lg border-2 border-matcha/30 bg-washi text-sumi text-xs font-bold hover:border-matcha">標準</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="p-4 bg-washi border-t border-washiDark">
+                        <button onclick="startKarutaMode()" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-matcha to-[#2a452b] hover:from-matchaLight hover:to-matcha text-white font-mincho font-bold text-base shadow-md active:scale-[0.99] transition-all">
+                            カルタを始める
+                        </button>
+                    </div>
+                </div>
+
+                <!-- モード2：決まり字クイズモード -->
+                <div class="bg-white rounded-2xl border-2 border-enji shadow-lg overflow-hidden flex flex-col justify-between hover:shadow-xl transition-shadow">
+                    <div class="p-6 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="px-3 py-1 rounded-full bg-enji/15 text-enji font-bold text-xs">暗記特化4択</span>
+                            <span class="text-2xl">✍️</span>
+                        </div>
+                        <h3 class="font-mincho text-xl font-bold text-sumi">決まり字クイズモード</h3>
+                        <p class="text-xs sm:text-sm text-sumiLight leading-relaxed">
+                            「一字決まり」から「六字決まり」まで、決まり字から下の句や歌人を当てる4択クイズ。反復練習で反応速度を高めます。
+                        </p>
+                        <!-- 出題形式選択 -->
+                        <div class="pt-2">
+                            <label class="block text-xs font-bold text-sumiLight mb-1.5">出題形式</label>
+                            <select id="quiz-type-select" class="w-full p-2.5 rounded-lg bg-washi border-2 border-enji/30 text-xs sm:text-sm font-bold text-sumi focus:outline-none focus:border-enji">
+                                <option value="kimari-to-shimo">決まり字 → 下の句を当てる</option>
+                                <option value="kami-to-shimo">上の句全体 → 下の句を当てる</option>
+                                <option value="shimo-to-kimari">下の句 → 決まり字を当てる</option>
+                                <option value="poem-to-poet">歌（上の句） → 歌人を当てる</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="p-4 bg-washi border-t border-washiDark">
+                        <button onclick="startQuizMode()" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-enji to-[#6e1d1b] hover:from-enjiLight hover:to-enji text-white font-mincho font-bold text-base shadow-md active:scale-[0.99] transition-all">
+                            決まり字クイズを始める
+                        </button>
+                    </div>
+                </div>
+
+                <!-- モード3：百人一首一覧・暗記帳モード -->
+                <div class="bg-white rounded-2xl border-2 border-kin shadow-lg overflow-hidden flex flex-col justify-between hover:shadow-xl transition-shadow">
+                    <div class="p-6 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="px-3 py-1 rounded-full bg-kin/25 text-sumi font-bold text-xs">図鑑・復習管理</span>
+                            <span class="text-2xl">📖</span>
+                        </div>
+                        <h3 class="font-mincho text-xl font-bold text-sumi">百人一首一覧・暗記帳</h3>
+                        <p class="text-xs sm:text-sm text-sumiLight leading-relaxed">
+                            全100首を歌番号順・決まり字順で閲覧。決まり字のハイライト表示、現代語訳の解説、そして「覚えた！」チェックで学習状況を管理できます。
+                        </p>
+                        <div class="pt-2 flex items-center gap-2 text-xs text-matcha font-bold bg-matcha/10 p-2.5 rounded-lg">
+                            <span>✓</span>
+                            <span>下の句を隠す「暗記シート機能」付き</span>
+                        </div>
+                    </div>
+                    <div class="p-4 bg-washi border-t border-washiDark">
+                        <button onclick="navigateTo('book')" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-kin to-[#a8843e] hover:from-kinLight hover:to-kin text-sumi font-mincho font-bold text-base shadow-md active:scale-[0.99] transition-all">
+                            一覧・暗記帳を開く
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 2. 取り札カルタモード画面 ==================== -->
+        <section id="view-karuta" class="hidden space-y-5">
+            <!-- ステータスバー -->
+            <div class="bg-white/95 rounded-2xl p-4 border-2 border-kin shadow flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-4">
+                    <div class="bg-enji text-white px-3 py-1 rounded-lg font-mincho font-bold text-sm">
+                        第 <span id="karuta-q-num">1</span> / <span id="karuta-q-total">5</span> 首
+                    </div>
+                    <div class="text-sm font-bold text-sumi">
+                        得点: <span id="karuta-score" class="text-enji text-lg">0</span> 点
+                    </div>
+                    <div class="text-xs sm:text-sm text-sumiLight">
+                        お手つき: <span id="karuta-penalty" class="font-bold text-enji">0</span> 回
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <!-- 読み上げ速度切替コントロール -->
+                    <div class="flex items-center bg-washi rounded-lg p-0.5 border border-kin/60 text-xs" title="上の句の表示スピード">
+                        <button type="button" onclick="setYomiSpeed(320)" data-speed="320" class="yomi-speed-btn px-2 py-1 rounded-md font-bold text-sumi hover:bg-kin/20 transition-colors">超ゆっくり</button>
+                        <button type="button" onclick="setYomiSpeed(220)" data-speed="220" class="yomi-speed-btn px-2 py-1 rounded-md font-bold bg-matcha text-white transition-colors">ゆっくり</button>
+                        <button type="button" onclick="setYomiSpeed(130)" data-speed="130" class="yomi-speed-btn px-2 py-1 rounded-md font-bold text-sumi hover:bg-kin/20 transition-colors">標準</button>
+                    </div>
+                    <!-- 決まり字ヒントボタン -->
+                    <button id="karuta-hint-btn" onclick="showKarutaHint()" class="px-3 py-1.5 rounded-lg bg-kin/20 hover:bg-kin/40 border border-kin text-sumi text-xs font-bold transition-colors">
+                        💡 決まり字ヒント
+                    </button>
+                    <div class="font-mono text-sm sm:text-base font-bold bg-sumi text-kinLight px-3 py-1 rounded-lg">
+                        ⏱ <span id="karuta-timer">0.0</span>s
+                    </div>
+                </div>
+            </div>
+
+            <!-- 読み上げ札（上の句表示エリア） -->
+            <div class="relative bg-gradient-to-b from-[#fffdf9] to-washiDark rounded-2xl p-5 sm:p-7 border-2 border-enji shadow-lg text-center min-h-[140px] flex flex-col items-center justify-center">
+                <div class="absolute top-2.5 left-4 text-xs font-mincho text-enji font-bold flex items-center gap-1.5">
+                    <span class="inline-block w-2 h-2 rounded-full bg-enji animate-ping"></span>
+                    読み上げ（上の句）
+                </div>
+                <div id="karuta-hint-badge" class="hidden absolute top-2.5 right-4 px-2.5 py-0.5 rounded bg-kin text-sumi text-xs font-bold">
+                    決まり字：<span id="karuta-hint-text"></span>
+                </div>
+
+                <!-- 上の句テキスト -->
+                <p id="karuta-yomi-text" class="font-mincho text-xl sm:text-3xl font-bold text-sumi tracking-widest leading-relaxed mt-3 min-h-[2.5rem]">
+                    <!-- JSで一文字ずつ表示 -->
+                </p>
+                <p id="karuta-feedback-msg" class="h-6 mt-2 text-sm font-bold"></p>
+            </div>
+
+            <!-- 取り札フィールド（競技かるた風レイアウト） -->
+            <div id="karuta-board" class="grid gap-3 sm:gap-5 justify-items-center py-2">
+                <!-- JSで取り札を生成 -->
+            </div>
+        </section>
+
+        <!-- ==================== 3. 決まり字クイズモード画面 ==================== -->
+        <section id="view-quiz" class="hidden max-w-3xl mx-auto space-y-6">
+            <!-- ステータスバー -->
+            <div class="bg-white/95 rounded-2xl p-4 border-2 border-kin shadow flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <span class="bg-enji text-white px-3 py-1 rounded-lg font-mincho font-bold text-sm">
+                        第 <span id="quiz-q-num">1</span> / <span id="quiz-q-total">5</span> 問
+                    </span>
+                    <span class="text-sm font-bold text-sumi">
+                        正解数: <span id="quiz-correct-count" class="text-matcha text-lg">0</span>
+                    </span>
+                </div>
+                <div class="text-xs font-bold text-sumiLight" id="quiz-mode-label">
+                    決まり字 → 下の句
+                </div>
+            </div>
+
+            <!-- 出題カード -->
+            <div class="bg-white rounded-2xl p-6 sm:p-8 border-2 border-enji shadow-lg text-center space-y-4">
+                <div class="inline-block px-3 py-1 rounded-full bg-enji/10 text-enji text-xs font-bold" id="quiz-sub-label">
+                    この「決まり字」から始まる歌の下の句は？
+                </div>
+                <div class="py-4">
+                    <span id="quiz-prompt-main" class="font-mincho text-3xl sm:text-5xl font-extrabold text-enji tracking-widest border-b-4 border-kin pb-2 px-4">
+                        む
+                    </span>
+                </div>
+                <p id="quiz-prompt-extra" class="font-mincho text-base sm:text-lg text-sumiLight min-h-[1.5rem]"></p>
+            </div>
+
+            <!-- 4択選択肢 -->
+            <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                <!-- JSで選択肢生成 -->
+            </div>
+
+            <!-- 解説・次へボタンエリア -->
+            <div id="quiz-explanation-box" class="hidden bg-washiDark/80 rounded-2xl p-5 border-2 border-matcha space-y-3">
+                <div class="flex items-center justify-between">
+                    <span id="quiz-result-badge" class="font-bold text-base"></span>
+                    <span id="quiz-poem-number" class="text-xs font-bold text-sumiLight"></span>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-kin/40 space-y-1">
+                    <p id="quiz-full-poem" class="font-mincho font-bold text-base sm:text-lg text-sumi"></p>
+                    <p id="quiz-poet-name" class="text-xs text-enji font-bold"></p>
+                    <p id="quiz-meaning" class="text-xs text-sumiLight pt-1"></p>
+                </div>
+                <div class="text-right">
+                    <button onclick="nextQuizQuestion()" class="px-6 py-2.5 rounded-xl bg-matcha hover:bg-matchaLight text-white font-bold text-sm shadow">
+                        次の問題へ →
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 4. 結果発表・振り返り画面 ==================== -->
+        <section id="view-result" class="hidden max-w-4xl mx-auto space-y-6">
+            <div class="bg-gradient-to-br from-sumi via-[#2e2829] to-enji text-washi rounded-2xl p-6 sm:p-8 border-2 border-kin shadow-xl text-center space-y-4">
+                <div class="inline-block px-4 py-1 rounded-full bg-kin/20 border border-kin text-kinLight text-xs font-mincho tracking-widest">
+                    結果発表
+                </div>
+                <h2 id="result-rank-title" class="font-mincho text-2xl sm:text-4xl font-bold text-kinLight">
+                    見事な腕前！かるた名人級
+                </h2>
+
+                <div class="grid grid-cols-3 gap-3 sm:gap-6 max-w-xl mx-auto pt-2">
+                    <div class="bg-white/10 rounded-xl p-3 border border-white/15">
+                        <div class="text-xs text-washi/80">正解数</div>
+                        <div class="font-mincho text-xl sm:text-2xl font-bold text-white mt-1">
+                            <span id="res-correct">0</span> / <span id="res-total">0</span>
+                        </div>
+                    </div>
+                    <div class="bg-white/10 rounded-xl p-3 border border-white/15">
+                        <div class="text-xs text-washi/80" id="res-metric-label">総合得点</div>
+                        <div class="font-mincho text-xl sm:text-2xl font-bold text-kinLight mt-1" id="res-metric-value">
+                            0点
+                        </div>
+                    </div>
+                    <div class="bg-white/10 rounded-xl p-3 border border-white/15">
+                        <div class="text-xs text-washi/80">所要時間</div>
+                        <div class="font-mincho text-xl sm:text-2xl font-bold text-white mt-1" id="res-time">
+                            0.0s
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap justify-center gap-3 pt-4">
+                    <button onclick="retryLastGame()" class="px-6 py-3 rounded-xl bg-kin hover:bg-kinLight text-sumi font-mincho font-bold text-sm sm:text-base shadow-md transition-all">
+                        もう一度挑戦する
+                    </button>
+                    <button onclick="navigateTo('home')" class="px-6 py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/30 font-bold text-sm sm:text-base transition-all">
+                        メニューへ戻る
+                    </button>
+                </div>
+            </div>
+
+            <!-- 出題された歌の振り返りリスト -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border-2 border-kin/60 shadow space-y-4">
+                <div class="flex items-center justify-between border-b border-washiDark pb-3">
+                    <h3 class="font-mincho text-lg sm:text-xl font-bold text-sumi flex items-center gap-2">
+                        <span class="w-2 h-6 bg-enji rounded-full"></span>
+                        今回の出題振り返り（間違えた歌を復習しよう）
+                    </h3>
+                    <span class="text-xs text-sumiLight">チェックで暗記帳に保存</span>
+                </div>
+
+                <div id="result-review-list" class="space-y-3">
+                    <!-- JSで振り返りカードを生成 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 5. 百人一首一覧・暗記帳モード画面 ==================== -->
+        <section id="view-book" class="hidden space-y-5">
+            <!-- コントロールパネル -->
+            <div class="bg-white rounded-2xl p-4 sm:p-6 border-2 border-kin shadow space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-washiDark pb-3">
+                    <div>
+                        <h2 class="font-mincho text-xl sm:text-2xl font-bold text-sumi">小倉百人一首 一覧・暗記帳</h2>
+                        <p class="text-xs text-sumiLight mt-0.5">赤字が「決まり字」です。「覚えた！」にチェックすると進捗が保存されます。</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="toggle-hide-shimo-btn" onclick="toggleHideShimo()" class="px-3.5 py-2 rounded-xl bg-matcha text-white text-xs sm:text-sm font-bold shadow hover:bg-matchaLight transition-colors">
+                            🙈 下の句を隠す（暗記テスト）
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 検索・ソート・フィルター -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <input type="text" id="book-search" oninput="renderBookList()" placeholder="歌・歌人・決まり字・番号で検索..." class="p-2.5 rounded-xl bg-washi border border-kin/60 text-sm focus:outline-none focus:border-enji">
+
+                    <select id="book-sort" onchange="renderBookList()" class="p-2.5 rounded-xl bg-washi border border-kin/60 text-sm font-medium">
+                        <option value="id">並び順：歌番号順（1〜100番）</option>
+                        <option value="kimari">並び順：決まり字 50音順</option>
+                        <option value="kimariLen">並び順：決まり字が短い順（一字〜）</option>
+                    </select>
+
+                    <select id="book-filter-status" onchange="renderBookList()" class="p-2.5 rounded-xl bg-washi border border-kin/60 text-sm font-medium">
+                        <option value="all">すべて表示（100首）</option>
+                        <option value="unmastered">未習得のみ表示</option>
+                        <option value="mastered">習得済みのみ表示</option>
+                    </select>
+
+                    <select id="book-filter-kimari" onchange="renderBookList()" class="p-2.5 rounded-xl bg-washi border border-kin/60 text-sm font-medium">
+                        <option value="all">決まり字の長さ：すべて</option>
+                        <option value="1">一字決まり（7首）</option>
+                        <option value="2">二字決まり（42首）</option>
+                        <option value="3">三字決まり（37首）</option>
+                        <option value="4">四字決まり（6首）</option>
+                        <option value="5">五字決まり（2首）</option>
+                        <option value="6">六字決まり（6首）</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 件数表示 -->
+            <div class="flex justify-between items-center px-1 text-xs sm:text-sm text-sumiLight font-bold">
+                <span id="book-showing-count">表示中: 100 首</span>
+                <button onclick="resetMasteredConfirm()" class="text-enji hover:underline text-xs">習得データをリセット</button>
+            </div>
+
+            <!-- 歌一覧リスト -->
+            <div id="book-list-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- JSで全100首カードを生成 -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- カスタム通知モーダル（alert/confirm代替） -->
+    <div id="custom-modal" class="hidden fixed inset-0 z-50 bg-sumi/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-washi border-2 border-kin rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <h3 id="modal-title" class="font-mincho text-xl font-bold text-enji">お知らせ</h3>
+            <p id="modal-message" class="text-sm text-sumi leading-relaxed"></p>
+            <div id="modal-buttons" class="flex justify-end gap-3 pt-2">
+                <!-- JSでボタン挿入 -->
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-sumi text-washi/70 text-center py-4 text-xs border-t border-kin/30 mt-10">
+        <p class="font-mincho">小倉百人一首 雅〜MIYABI〜 ｜ 和の心と競技かるたの学び</p>
+    </footer>
+
+    <script>
+        /**
+         * ============================================================================
+         * 小倉百人一首 全100首 完全データベース
+         * id: 歌番号(1-100)
+         * kami: 上の句（ひらがな・歴史的仮名遣い）
+         * kamiKanji: 上の句（漢字交じり表記）
+         * shimo: 下の句（取り札表記：ひらがな）
+         * shimoKanji: 下の句（漢字交じり表記）
+         * poet: 歌人名
+         * kimari: 決まり字
+         * meaning: 現代語訳・簡単な解説
+         * ============================================================================
+         */
+        const HYAKUNIN_ISSHU = [
+            { id: 1, kami: "あきのたの かりほのいほの とまをあらみ", kamiKanji: "秋の田の かりほの庵の 苫をあらみ", shimo: "わがころもでは つゆにぬれつつ", shimoKanji: "わが衣手は 露にぬれつつ", poet: "天智天皇", kimari: "あきの", meaning: "秋の田の仮小屋の屋根の苫目が粗いので、私の袖は夜露にすっかり濡れてしまうことだ。" },
+            { id: 2, kami: "はるすぎて なつきにけらし しろたへの", kamiKanji: "春すぎて 夏来にけらし 白妙の", shimo: "ころもほすてふ あまのかぐやま", shimoKanji: "衣ほすてふ 天の香具山", poet: "持統天皇", kimari: "はるす", meaning: "春が過ぎて夏が来たらしい。真っ白な衣が干してあるという天の香具山よ。" },
+            { id: 3, kami: "あしびきの やまどりのをの しだりをの", kamiKanji: "あしびきの 山鳥の尾の しだり尾の", shimo: "ながながしよを ひとりかもねむ", shimoKanji: "ながながし夜を ひとりかも寝む", poet: "柿本人麻呂", kimari: "あし", meaning: "山鳥の長く垂れ下がった尾のように、こんなに長い秋の夜をたった一人で寝ることだろうか。" },
+            { id: 4, kami: "たごのうらに うちいでてみれば しろたへの", kamiKanji: "田子の浦に うち出でてみれば 白妙の", shimo: "ふじのたかねに ゆきはふりつつ", shimoKanji: "富士の高嶺に 雪は降りつつ", poet: "山部赤人", kimari: "たご", meaning: "田子の浦に出て眺めてみると、真っ白な富士山の高い峰に雪が降り積もっていることだ。" },
+            { id: 5, kami: "おくやまに もみぢふみわけ なくしかの", kamiKanji: "奥山に 紅葉踏みわけ 鳴く鹿の", shimo: "こゑきくときぞ あきはかなしき", shimoKanji: "声きく時ぞ 秋は悲しき", poet: "猿丸大夫", kimari: "おく", meaning: "奥山で散り敷いた紅葉を踏み分けながら鳴く鹿の声を聞くときこそ、秋はしみじみ悲しく感じられる。" },
+            { id: 6, kami: "かささぎの わたせるはしに おくしもの", kamiKanji: "かささぎの 渡せる橋に おく霜の", shimo: "しろきをみれば よぞふけにける", shimoKanji: "白きをみれば 夜ぞふけにける", poet: "中納言家持", kimari: "かさ", meaning: "かささぎが翼を並べて渡したという天の川の橋（宮中の階）に、霜が真っ白に降りているのを見ると、夜もすっかり更けたのだなあ。" },
+            { id: 7, kami: "あまのはら ふりさけみれば かすがなる", kamiKanji: "天の原 ふりさけ見れば 春日なる", shimo: "みかさのやまに いでしつきかも", shimoKanji: "三笠の山に 出でし月かも", poet: "安倍仲麿", kimari: "あまの", meaning: "大空をはるかに仰ぎ見ると、あの月は故郷・春日の三笠山に出ていたのと同じ月なのだなあ。" },
+            { id: 8, kami: "わがいほは みやこのたつみ しかぞすむ", kamiKanji: "わが庵は 都のたつみ しかぞすむ", shimo: "よをうぢやまと ひとはいふなり", shimoKanji: "世をうぢ山と 人はいふなり", poet: "喜撰法師", kimari: "わがい", meaning: "私の庵は都の東南にあり、このように心穏やかに住んでいる。それなのに世間では私が世を憂いて宇治山にこもっていると言うようだ。" },
+            { id: 9, kami: "はなのいろは うつりにけりな いたづらに", kamiKanji: "花の色は うつりにけりな いたづらに", shimo: "わがみよにふる ながめせしまに", shimoKanji: "わが身世にふる ながめせしまに", poet: "小野小町", kimari: "はなの", meaning: "桜の花の色は虚しく色あせてしまったことだ。長雨が降る間に、私も物思いにふけりながら年老いてしまった。" },
+            { id: 10, kami: "これやこの ゆくもかへるも わかれては", kamiKanji: "これやこの 行くも帰るも 別れては", shimo: "しるもしらぬも あふさかのせき", shimoKanji: "知るも知らぬも 逢坂の関", poet: "蝉丸", kimari: "これ", meaning: "これがまあ、都から行く人も帰る人も別れては、知る人も知らぬ人もまた出会うという有名な逢坂の関なのだなあ。" },
+            { id: 11, kami: "わたのはら やそしまかけて こぎいでぬと", kamiKanji: "わたの原 八十島かけて 漕ぎ出でぬと", shimo: "ひとにはつげよ あまのつりぶね", shimoKanji: "人には告げよ 海人の釣舟", poet: "参議篁", kimari: "わたのはらや", meaning: "大海原の多くの島々を目指して漕ぎ出したと、都の人々に伝えておくれ、漁師の釣り舟よ。（六字決まり）" },
+            { id: 12, kami: "あまつかぜ くものかよひぢ ふきとぢよ", kamiKanji: "天つ風 雲の通ひ路 吹きとぢよ", shimo: "をとめのすがた しばしとどめむ", shimoKanji: "をとめの姿 しばしとどめむ", poet: "僧正遍昭", kimari: "あまつ", meaning: "空を吹く風よ、天女たちが帰っていく雲の通り道を吹き閉じておくれ。美しい舞姫たちの姿をもう少しとどめておきたいから。" },
+            { id: 13, kami: "つくばねの みねよりおつる みなのがは", kamiKanji: "筑波嶺の 峰より落つる みなの川", shimo: "こひぞつもりて ふちとなりぬる", shimoKanji: "恋ぞつもりて 淵となりぬる", poet: "陽成院", kimari: "つく", meaning: "筑波山の峰から流れ落ちる男女川が深い淵となるように、私の恋心も積もり積もって深い淵となってしまった。" },
+            { id: 14, kami: "みちのくの しのぶもぢずり たれゆゑに", kamiKanji: "陸奥の しのぶもぢずり 誰ゆゑに", shimo: "みだれそめにし われならなくに", shimoKanji: "乱れそめにし われならなくに", poet: "河原左大臣", kimari: "みち", meaning: "陸奥の信夫摺りの乱れ模様のように、誰のせいで心が乱れ始めたというのか、他の誰でもないあなたのせいなのです。" },
+            { id: 15, kami: "きみがため はるののにいでて わかなつむ", kamiKanji: "君がため 春の野に出でて 若菜つむ", shimo: "わがころもでに ゆきはふりつつ", shimoKanji: "わが衣手に 雪は降りつつ", poet: "光孝天皇", kimari: "きみがためは", meaning: "あなたに差し上げるために春の野に出て若菜を摘む私の袖に、春とはいえまだ雪が降りかかっています。（六字決まり）" },
+            { id: 16, kami: "たちわかれ いなばのやまの みねにおふる", kamiKanji: "立ち別れ いなばの山の 峰に生ふる", shimo: "まつとしきかば いまかへりこむ", shimoKanji: "まつとし聞かば 今帰り来む", poet: "中納言行平", kimari: "たち", meaning: "お別れして因幡国へ行く私ですが、稲羽山の峰に生える松のように、あなたが待っていると聞いたらすぐに戻って来ましょう。" },
+            { id: 17, kami: "ちはやぶる かみよもきかず たつたがは", kamiKanji: "ちはやぶる 神代もきかず 龍田川", shimo: "からくれなゐに みづくくるとは", shimoKanji: "からくれなゐに 水くくるとは", poet: "在原業平朝臣", kimari: "ちは", meaning: "不思議なことが多かった神代にも聞いたことがない。龍田川が真っ赤な紅葉で水を絞り染めにするとは。" },
+            { id: 18, kami: "すみのえの きしによるなみ よるさへや", kamiKanji: "住の江の 岸による波 よるさへや", shimo: "ゆめのかよひぢ ひとめよくらむ", shimoKanji: "夢の通ひ路 人目よくらむ", poet: "藤原敏行朝臣", kimari: "す", meaning: "住の江の岸に打ち寄せる波のように、夜さえも夢の通い路であなたは人目を避けて会ってくれないのでしょうか。（一字決まり）" },
+            { id: 19, kami: "なにはがた みじかきあしの ふしのまも", kamiKanji: "難波潟 みじかき蘆の ふしの間も", shimo: "あはでこのよを すぐしてよとや", shimoKanji: "逢はでこの世を 過ぐしてよとや", poet: "伊勢", kimari: "なにはが", meaning: "難波潟の短い蘆の節と節の間のようなほんのわずかな時間さえも、逢わずにこの一生を過ごせとおっしゃるのですか。" },
+            { id: 20, kami: "わびぬれば いまはたおなじ なにはなる", kamiKanji: "わびぬれば 今はた同じ 難波なる", shimo: "みをつくしても あはむとぞおもふ", shimoKanji: "みをつくしても 逢はむとぞ思ふ", poet: "元良親王", kimari: "わび", meaning: "思い悩んだ末、今はもうどうなっても同じこと。難波の澪標ではないが、この身を滅ぼしてでもあなたに逢いたいと思う。" },
+            { id: 21, kami: "いまこむと いひしばかりに ながつきの", kamiKanji: "今来むと いひしばかりに 長月の", shimo: "ありあけのつきを まちいでつるかな", shimoKanji: "有明の月を 待ち出でつるかな", poet: "素性法師", kimari: "いまこ", meaning: "「すぐに行くよ」とあなたが言ったばかりに、私は一晩中待ち続けて、とうとう九月の有明の月まで待ち迎えてしまったことよ。" },
+            { id: 22, kami: "ふくからに あきのくさきの しをるれば", kamiKanji: "吹くからに 秋の草木の しをるれば", shimo: "むべやまかぜを あらしといふらむ", shimoKanji: "むべ山風を 嵐といふらむ", poet: "文屋康秀", kimari: "ふ", meaning: "吹くとすぐに秋の草木がしおれてしまうので、なるほどそれで山風を「嵐（山＋風）」と言うのだろうなあ。（一字決まり）" },
+            { id: 23, kami: "つきみれば ちぢにものこそ かなしけれ", kamiKanji: "月みれば ちぢにものこそ 悲しけれ", shimo: "わがみひとつの あきにはあらねど", shimoKanji: "わが身ひとつの 秋にはあらねど", poet: "大江千里", kimari: "つき", meaning: "月を見ると、あれこれと無性に悲しくなってくる。私一人だけのために来た秋ではないけれど。" },
+            { id: 24, kami: "このたびは ぬさもとりあへず たむけやま", kamiKanji: "このたびは ぬさもとりあへず 手向山", shimo: "もみぢのにしき かみのまにまに", shimoKanji: "紅葉の錦 神のまにまに", poet: "菅家", kimari: "この", meaning: "今回の急な旅では幣（ぬさ）も用意できませんでした。手向山の美しい紅葉の錦を、神様の御心のままにお受け取りください。" },
+            { id: 25, kami: "なにしおはば あふさかやまの さねかづら", kamiKanji: "名にし負はば 逢坂山の さねかづら", shimo: "ひとにしられで くるよしもがな", shimoKanji: "人に知られで くるよしもがな", poet: "三条右大臣", kimari: "なにし", meaning: "「逢う」「さ寝る」という名を持っているのなら、逢坂山のさねかずらを手繰り寄せるように、人に知られずあなたの元へ行く方法があればいいのに。" },
+            { id: 26, kami: "をぐらやま みねのもみぢば こころあらば", kamiKanji: "小倉山 峰のもみぢ葉 心あらば", shimo: "いまひとたびの みゆきまたなむ", shimoKanji: "今ひとたびの みゆき待たなむ", poet: "貞信公", kimari: "をぐ", meaning: "小倉山の峰の紅葉よ、もしお前に思いやる心があるならば、もう一度帝の行幸があるまで散らずに待っていてほしい。" },
+            { id: 27, kami: "みかのはら わきてながるる いづみがは", kamiKanji: "みかの原 わきて流るる いづみ川", shimo: "いつみきとてか こひしかるらむ", shimoKanji: "いつ見きとてか 恋しかるらむ", poet: "中納言兼輔", kimari: "みかの", meaning: "みかの原を分けて流れる泉川のように、一体いつあなたを見たというので、こんなにも恋しいのでしょうか。" },
+            { id: 28, kami: "やまざとは ふゆぞさびしさ まさりける", kamiKanji: "山里は 冬ぞさびしさ まさりける", shimo: "ひとめもくさも かれぬとおもへば", shimoKanji: "人目も草も かれぬと思へば", poet: "源宗于朝臣", kimari: "やまざ", meaning: "山里は冬こそいっそう寂しさがまさることだ。訪れる人の目も、草木もすっかり枯れて途絶えてしまうと思うと。" },
+            { id: 29, kami: "こころあてに をらばやをらむ はつしもの", kamiKanji: "心あてに 折らばや折らむ 初霜の", shimo: "おきまどはせる しらぎくのはな", shimoKanji: "置きまどはせる 白菊の花", poet: "凡河内躬恒", kimari: "こころあ", meaning: "当て推量で折るなら折ってみようか。初霜が降りて見分けがつかなくなっている白菊の花を。" },
+            { id: 30, kami: "ありあけの つれなくみえし わかれより", kamiKanji: "有明の つれなく見えし 別れより", shimo: "あかつきばかり うきものはなし", shimoKanji: "暁ばかり 憂きものはなし", poet: "壬生忠岑", kimari: "ありあ", meaning: "有明の月が冷淡に見えたあの別れの朝以来、夜明けほどつらく悲しいものはありません。" },
+            { id: 31, kami: "あさぼらけ ありあけのつきと みるまでに", kamiKanji: "朝ぼらけ 有明の月と 見るまでに", shimo: "よしののさとに ふれるしらゆき", shimoKanji: "吉野の里に 降れる白雪", poet: "坂上是則", kimari: "あさぼらけあ", meaning: "夜がほのかに明ける頃、有明の月の光かと見間違えるほど明るく、吉野の里に降っている白雪よ。（六字決まり）" },
+            { id: 32, kami: "やまがはに かぜのかけたる しがらみは", kamiKanji: "山川に 風のかけたる しがらみは", shimo: "ながれもあへぬ もみぢなりけり", shimoKanji: "流れもあへぬ 紅葉なりけり", poet: "春道列樹", kimari: "やまが", meaning: "山間の川に風が掛けた柵（しがらみ）は、流れきれないで溜まっている紅葉であったのだなあ。" },
+            { id: 33, kami: "ひさかたの ひかりのどけき はるのひに", kamiKanji: "ひさかたの 光のどけき 春の日に", shimo: "しづごころなく はなのちるらむ", shimoKanji: "静心なく 花の散るらむ", poet: "紀友則", kimari: "ひさ", meaning: "日の光がこんなにも穏やかな春の日に、どうして桜の花は落ち着いた心もなく散っていくのだろうか。" },
+            { id: 34, kami: "たれをかも しるひとにせむ たかさごの", kamiKanji: "誰をかも 知る人にせむ 高砂の", shimo: "まつもむかしの ともならなくに", shimoKanji: "松も昔の 友ならなくに", poet: "藤原興風", kimari: "たれ", meaning: "年老いた今、一体誰を昔からの知り合いとしようか。長寿という高砂の松さえも昔からの友人ではないのに。" },
+            { id: 35, kami: "ひとはいさ こころもしらず ふるさとは", kamiKanji: "人はいさ 心も知らず ふるさとは", shimo: "はなぞむかしの かににほひける", shimoKanji: "花ぞ昔の 香ににほひける", poet: "紀貫之", kimari: "ひとは", meaning: "あなたの心はさあどうか分かりませんが、昔なじみのこの里では、梅の花が昔と変わらない良い香りで咲いていますよ。" },
+            { id: 36, kami: "なつのよは まだよひながら あけぬるを", kamiKanji: "夏の夜は まだ宵ながら 明けぬるを", shimo: "くものいづこに つきやどるらむ", shimoKanji: "雲のいづこに 月宿るらむ", poet: "清原深養父", kimari: "なつの", meaning: "夏の短い夜は、まだ宵のうちだと思っている間に明けてしまったが、月は雲のどのあたりに宿っているのだろうか。" },
+            { id: 37, kami: "しらつゆに かぜのふきしく あきののは", kamiKanji: "白露に 風の吹きしく 秋の野は", shimo: "つらぬきとめぬ たまぞちりける", shimoKanji: "つらぬきとめぬ 玉ぞ散りける", poet: "文屋朝康", kimari: "しら", meaning: "草葉の白露に秋風がしきりに吹きつける秋の野は、糸で貫き通していない真珠の玉が散り乱れているようだ。" },
+            { id: 38, kami: "わすらるる みをばおもはず ちかひてし", kamiKanji: "忘らるる 身をば思はず 誓ひてし", shimo: "ひとのいのちの をしくもあるかな", shimoKanji: "人の命の 惜しくもあるかな", poet: "右近", kimari: "わすら", meaning: "あなたに忘れられてしまう私の身はどうでもよいのですが、神に愛を誓ったあなたの命が神罰で縮まるのではないかと惜しまれます。" },
+            { id: 39, kami: "あさぢふの をののしのはら しのぶれど", kamiKanji: "浅茅生の 小野の篠原 しのぶれど", shimo: "あまりてなどか ひとのこひしき", shimoKanji: "あまりてなどか 人の恋しき", poet: "参議等", kimari: "あさぢ", meaning: "浅茅の生えた小野の篠原のように、心の中でじっと忍んでこらえているけれど、思い余ってどうしてこうもあの人が恋しいのだろう。" },
+            { id: 40, kami: "しのぶれど いろにいでにけり わがこひは", kamiKanji: "しのぶれど 色に出でにけり わが恋は", shimo: "ものやおもふと ひとのとふまで", shimoKanji: "物や思ふと 人の問ふまで", poet: "平兼盛", kimari: "しの", meaning: "心に秘めて隠していたけれど、とうとう顔色に出てしまったなあ、私の恋は。「恋の悩みがあるのですか」と人が尋ねるほどに。" },
+            { id: 41, kami: "こひすてふ わがなはまだき たちにけり", kamiKanji: "恋すてふ わが名はまだき 立ちにけり", shimo: "ひとしれずこそ おもひそめしか", shimoKanji: "人知れずこそ 思ひそめしか", poet: "壬生忠見", kimari: "こひ", meaning: "恋をしているという私の噂が、もう早くも立ってしまったことだ。誰にも知られないように密かに思い始めたばかりだったのに。" },
+            { id: 42, kami: "ちぎりきな かたみにそでを しぼりつつ", kamiKanji: "契りきな かたみに袖を しぼりつつ", shimo: "すゑのまつやま なみこさじとは", shimoKanji: "末の松山 波越さじとは", poet: "清原元輔", kimari: "ちぎりき", meaning: "固く約束しましたよね、お互いに涙で袖を濡らしながら、末の松山を波が越すことがないように二人の心変わりはないと。" },
+            { id: 43, kami: "あひみての のちのこころに くらぶれば", kamiKanji: "逢ひみての のちの心に くらぶれば", shimo: "むかしはものを おもはざりけり", shimoKanji: "昔はものを 思はざりけり", poet: "権中納言敦忠", kimari: "あひ", meaning: "あなたと逢瀬を遂げた後の今の切ない恋心に比べると、逢う前の昔の悩みなどは物思いのうちに入りませんでした。" },
+            { id: 44, kami: "あふことの たえてしなくは なかなかに", kamiKanji: "逢ふことの 絶えてしなくは なかなかに", shimo: "ひとをもみをも うらみざらまし", shimoKanji: "人をも身をも 恨みざらまし", poet: "中納言朝忠", kimari: "あふこ", meaning: "もし男女が逢うということが全くこの世になかったならば、かえって相手の冷たさも自分の不運も恨まずにすんだだろうに。" },
+            { id: 45, kami: "あはれとも いふべきひとは おもほえで", kamiKanji: "あはれとも いふべき人は 思ほえで", shimo: "みのいたづらに なりぬべきかな", shimoKanji: "身のいたづらに なりぬべきかな", poet: "謙徳公", kimari: "あはれ", meaning: "かわいそうだと言ってくれそうな人も思い浮かばないまま、私の命はむなしく消えてしまうことだろうなあ。" },
+            { id: 46, kami: "ゆらのとを わたるふなびと かぢをたえ", kamiKanji: "由良のとを 渡る舟人 かぢをたえ", shimo: "ゆくへもしらぬ こひのみちかな", shimoKanji: "ゆくへも知らぬ 恋の道かな", poet: "曾禰好忠", kimari: "ゆら", meaning: "由良の海峡を渡る船頭が舵を失って漂うように、これから先どうなるのか行方も分からない私の恋の道であることよ。" },
+            { id: 47, kami: "やへむぐら しげれるやどの さびしきに", kamiKanji: "八重むぐら しげれる宿の さびしきに", shimo: "ひとこそみえね あきはきにけり", shimoKanji: "人こそ見えね 秋は来にけり", poet: "恵慶法師", kimari: "やへ", meaning: "八重葎（雑草）が生い茂っている荒れた家の寂しいところに、訪れる人は見えないけれど、秋だけはやって来たのだなあ。" },
+            { id: 48, kami: "かぜをいたみ いはうつなみの おのれのみ", kamiKanji: "風をいたみ 岩うつ波の おのれのみ", shimo: "くだけてものを おもふころかな", shimoKanji: "くだけてものを 思ふころかな", poet: "源重之", kimari: "かぜを", meaning: "風が激しいので岩に打ちつけて砕ける波のように、私だけが一方的に心が砕けるほど切なく恋い慕うこの頃です。" },
+            { id: 49, kami: "みかきもり ゑじのたくひの よるはもえ", kamiKanji: "みかきもり 衛士のたく火の 夜は燃え", shimo: "ひるはきえつつ ものをこそおもへ", shimoKanji: "昼は消えつつ ものをこそ思へ", poet: "大中臣能宣朝臣", kimari: "みかき", meaning: "宮中の御門を守る衛士が焚くかがり火が、夜は燃えて昼は消えているように、私も夜は恋心に燃え、昼は消え入る思いで物思いをしています。" },
+            { id: 50, kami: "きみがため をしからざりし いのちさへ", kamiKanji: "君がため 惜しからざりし 命さへ", shimo: "ながくもがなと おもひけるかな", shimoKanji: "長くもがなと 思ひけるかな", poet: "藤原義孝", kimari: "きみがためを", meaning: "あなたに逢うためなら惜しくないと思っていた命さえも、逢えた今は少しでも長く生きたいと思うようになったことよ。（六字決まり）" },
+            { id: 51, kami: "かくとだに えやはいぶきの さしもぐさ", kamiKanji: "かくとだに えやはいぶきの さしも草", shimo: "さしもしらじな もゆるおもひを", shimoKanji: "さしも知らじな 燃ゆる思ひを", poet: "藤原実方朝臣", kimari: "かく", meaning: "こんなにも恋い慕っているとさえ言えずにいるのに、伊吹山のさしも草のように燃えている私の思いを、あなたは少しも知らないでしょうね。" },
+            { id: 52, kami: "あけぬれば くるるものとは しりながら", kamiKanji: "明けぬれば 暮るるものとは 知りながら", shimo: "なほうらめしき あさぼらけかな", shimoKanji: "なほ恨めしき 朝ぼらけかな", poet: "藤原道信朝臣", kimari: "あけ", meaning: "夜が明ければまた日が暮れて逢えると分かってはいるものの、やはり別れなければならない夜明けは恨めしいものだなあ。" },
+            { id: 53, kami: "なげきつつ ひとりぬるよの あくるまは", kamiKanji: "嘆きつつ ひとり寝る夜の 明くる間は", shimo: "いかにひさしき ものとかはしる", shimoKanji: "いかに久しき ものとかは知る", poet: "右大将道綱母", kimari: "なげき", meaning: "あなたの訪れを待ちわびて嘆きながら一人で寝る夜が明けるまでの時間が、どれほど長く感じられるものかご存じでしょうか。" },
+            { id: 54, kami: "わすれじの ゆくすゑまでは かたければ", kamiKanji: "忘れじの 行く末までは かたければ", shimo: "けふをかぎりの いのちともがな", shimoKanji: "今日を限りの 命ともがな", poet: "儀同三司母", kimari: "わすれ", meaning: "「いつまでも忘れないよ」というあなたの言葉が将来まで続くのは難しいでしょうから、愛されている今日を限りの命であってほしい。" },
+            { id: 55, kami: "たきのおとは たえてひさしく なりぬれど", kamiKanji: "滝の音は 絶えて久しく なりぬれど", shimo: "なこそながれて なほきこえけれ", shimoKanji: "名こそ流れて なほ聞こえけれ", poet: "大納言公任", kimari: "たき", meaning: "滝の水音は途絶えてからずいぶん久しくなったけれど、その名声だけは流れ伝わって今もなお人々に聞こえていることよ。" },
+            { id: 56, kami: "あらざらむ このよのほかの おもひでに", kamiKanji: "あらざらむ この世のほかの 思ひ出に", shimo: "いまひとたびの あふこともがな", shimoKanji: "今ひとたびの 逢ふこともがな", poet: "和泉式部", kimari: "あらざ", meaning: "もうすぐこの世にいなくなる私の、あの世へ持っていく思い出として、もう一度だけあなたにお逢いしたいものです。" },
+            { id: 57, kami: "めぐりあひて みしやそれとも わかぬまに", kamiKanji: "めぐり逢ひて 見しやそれとも わかぬ間に", shimo: "くもがくれにし よはのつきかな", shimoKanji: "雲隠れにし 夜半の月かな", poet: "紫式部", kimari: "め", meaning: "久しぶりにめぐり逢って、それがあなただったのかどうかも見分けがつかないうちに、雲に隠れてしまった夜半の月のように慌ただしく帰ってしまったのですね。（一字決まり）" },
+            { id: 58, kami: "ありまやま ゐなのささはら かぜふけば", kamiKanji: "有馬山 猪名の笹原 風吹けば", shimo: "いでそよひとを わすれやはする", shimoKanji: "いでそよ人を 忘れやはする", poet: "大弐三位", kimari: "ありま", meaning: "有馬山の近くの猪名の笹原に風が吹くとそよそよと音がするように、さあそうですよ、どうしてあなたのことを忘れたりしましょうか。" },
+            { id: 59, kami: "やすらはで ねなましものを さよふけて", kamiKanji: "やすらはで 寝なましものを さ夜更けて", shimo: "かたぶくまでの つきをみしかな", shimoKanji: "かたぶくまでの 月を見しかな", poet: "赤染衛門", kimari: "やす", meaning: "ためらわずにさっさと寝てしまえばよかったのに、あなたを待ち続けて夜が更け、西に傾くまでの月を見てしまったことよ。" },
+            { id: 60, kami: "おほえやま いくののみちの とほければ", kamiKanji: "大江山 いく野の道の 遠ければ", shimo: "まだふみもみず あまのはしだて", shimoKanji: "まだふみもみず 天の橋立", poet: "小式部内侍", kimari: "おほえ", meaning: "大江山を越えて生野を通る道が遠いので、私はまだ天の橋立の地に足を踏み入れたこともありませんし、母からの手紙も見ていません。" },
+            { id: 61, kami: "いにしへの ならのみやこの やへざくら", kamiKanji: "いにしへの 奈良の都の 八重桜", shimo: "けふここのへに にほひぬるかな", shimoKanji: "けふ九重に にほひぬるかな", poet: "伊勢大輔", kimari: "いに", meaning: "昔の奈良の都の八重桜が、今日はここ平安京の九重の宮中で美しく咲き誇っていることよ。" },
+            { id: 62, kami: "よをこめて とりのそらねは はかるとも", kamiKanji: "夜をこめて 鳥のそら音は はかるとも", shimo: "よにあふさかの せきはゆるさじ", shimoKanji: "よに逢坂の 関はゆるさじ", poet: "清少納言", kimari: "よを", meaning: "まだ夜深いうちに鶏の鳴き真似をして人を騙そうとしても、決して逢坂の関は通しませんよ（あなたにはお会いしません）。" },
+            { id: 63, kami: "いまはただ おもひたえなむ とばかりを", kamiKanji: "今はただ 思ひ絶えなむ とばかりを", shimo: "ひとづてならで いふよしもがな", shimoKanji: "人づてならで 言ふよしもがな", poet: "左京大夫道雅", kimari: "いまは", meaning: "今はもうただ「あなたのことはきっぱり諦めましょう」とだけでも、人づてではなく直接あなたに伝える方法があればいいのに。" },
+            { id: 64, kami: "あさぼらけ うぢのかはぎり たえだえに", kamiKanji: "朝ぼらけ 宇治の川霧 絶え絶えに", shimo: "あらはれわたる せぜのあじろぎ", shimoKanji: "あらはれわたる 瀬々の網代木", poet: "権中納言定頼", kimari: "あさぼらけう", meaning: "夜がほのかに明ける頃、宇治川の川霧がところどころ晴れ、川の浅瀬に立てられた網代木が一面に見えてくることだ。（六字決まり）" },
+            { id: 65, kami: "うらみわび ほさぬそでだに あるものを", kamiKanji: "恨みわび ほさぬ袖だに あるものを", shimo: "こひにくちなむ なこそをしけれ", shimoKanji: "恋に朽ちなむ 名こそ惜しけれ", poet: "相模", kimari: "うら", meaning: "つれない人を恨み嘆いて涙で乾く暇のない袖さえ惜しいのに、その上この恋のせいで悪い評判が立って名まで朽ちてしまうのは本当に惜しい。" },
+            { id: 66, kami: "もろともに あはれとおもへ やまざくら", kamiKanji: "もろともに あはれと思へ 山桜", shimo: "はなよりほかに しるひともなし", shimoKanji: "花よりほかに 知る人もなし", poet: "前大僧正行尊", kimari: "もろ", meaning: "私と一緒にしみじみと愛おしいと思っておくれ、山桜よ。この山奥ではお前よりほかに私の心を知る人もいないのだから。" },
+            { id: 67, kami: "はるのよの ゆめばかりなる たまくらに", kamiKanji: "春の夜の 夢ばかりなる 手枕に", shimo: "かひなくたたむ なこそをしけれ", shimoKanji: "かひなく立たむ 名こそ惜しけれ", poet: "周防内侍", kimari: "はるの", meaning: "春の夜のほんの短い夢のようなあなたの手枕のために、つまらない浮き名が立ってしまうのは惜しいことです。" },
+            { id: 68, kami: "こころにも あらでうきよに ながらへば", kamiKanji: "心にも あらでうき世に ながらへば", shimo: "こひしかるべき よはのつきかな", shimoKanji: "恋しかるべき 夜半の月かな", poet: "三条院", kimari: "こころに", meaning: "不本意ながらもこのつらい世に生きながらえたならば、きっと恋しく思い出されるであろう今宵の夜半の月よ。" },
+            { id: 69, kami: "あらしふく みむろのやまの もみぢばは", kamiKanji: "嵐吹く 三室の山の もみぢ葉は", shimo: "たつたのかはの にしきなりけり", shimoKanji: "龍田の川の 錦なりけり", poet: "能因法師", kimari: "あらし", meaning: "激しい山風が吹く三室の山の紅葉は、散って龍田川の水面を彩る美しい錦の織物であったのだなあ。" },
+            { id: 70, kami: "さびしさに やどをたちいでて ながむれば", kamiKanji: "さびしさに 宿を立ち出でて ながむれば", shimo: "いづくもおなじ あきのゆふぐれ", shimoKanji: "いづくも同じ 秋の夕暮れ", poet: "良暹法師", kimari: "さ", meaning: "あまりの寂しさに庵を出てあたりを眺めてみると、どこを見ても同じように物寂しい秋の夕暮れであった。（一字決まり）" },
+            { id: 71, kami: "ゆふされば かどたのいなば おとづれて", kamiKanji: "夕されば 門田の稲葉 おとづれて", shimo: "あしのまろやに あきかぜぞふく", shimoKanji: "蘆のまろやに 秋風ぞ吹く", poet: "大納言経信", kimari: "ゆふ", meaning: "夕方になると門前の田の稲の葉をさらさらと吹き渡って、蘆で葺いた粗末な小屋に秋風が吹いてくる。" },
+            { id: 72, kami: "おとにきく たかしのはまの あだなみは", kamiKanji: "音に聞く 高師の浜の あだ波は", shimo: "かけじやそでの ぬれもこそすれ", shimoKanji: "かけじや袖の 濡れもこそすれ", poet: "祐子内親王家紀伊", kimari: "おと", meaning: "噂に高い高師の浜のいたずらに立つ波（浮気なあなた）には心をかけますまい。涙で袖が濡れてはいけませんから。" },
+            { id: 73, kami: "たかさごの をのへのさくら さきにけり", kamiKanji: "高砂の 尾上の桜 咲きにけり", shimo: "とやまのかすみ たたずもあらなむ", shimoKanji: "外山の霞 立たずもあらなむ", poet: "前権中納言匡房", kimari: "たか", meaning: "はるか遠い山の峰の桜が美しく咲いたなあ。手前の里山の霞よ、どうか立ちこめないでおくれ。" },
+            { id: 74, kami: "うかりける ひとをはつせの やまおろしよ", kamiKanji: "憂かりける 人を初瀬の 山おろしよ", shimo: "はげしかれとは いのらぬものを", shimoKanji: "はげしかれとは 祈らぬものを", poet: "源俊頼朝臣", kimari: "うか", meaning: "私につれなかったあの人が振り向くようにと祈った初瀬の山おろしの風よ、あの人の冷たさがいっそう激しくなれとは祈らなかったのに。" },
+            { id: 75, kami: "ちぎりおきし させもがつゆを いのちにて", kamiKanji: "契りおきし させもが露を 命にて", shimo: "あはれことしの あきもいぬめり", shimoKanji: "あはれ今年の 秋もいぬめり", poet: "藤原基俊", kimari: "ちぎりお", meaning: "約束してくださった「させも草の露」のようなありがたいお言葉を頼りに生きてきましたが、ああ、今年の秋も空しく過ぎていくようです。" },
+            { id: 76, kami: "わたのはら こぎいでてみれば ひさかたの", kamiKanji: "わたの原 漕ぎ出でて見れば 久方の", shimo: "くもゐにまがふ おきつしらなみ", shimoKanji: "雲居にまがふ 沖つ白波", poet: "法性寺入道前関白太政大臣", kimari: "わたのはらこ", meaning: "大海原に舟を漕ぎ出して見渡すと、遠く空の白雲と見分けがつかないほどに沖の白波が立ち騒いでいることだ。（六字決まり）" },
+            { id: 77, kami: "せをはやみ いはにせかるる たきがはの", kamiKanji: "瀬をはやみ 岩にせかるる 滝川の", shimo: "われてもすゑに あはむとぞおもふ", shimoKanji: "われても末に 逢はむとぞ思ふ", poet: "崇徳院", kimari: "せ", meaning: "川の流れが速いので岩にせき止められる急流が二つに分かれてもまた一つに合流するように、今は離れても将来きっと逢おうと思う。（一字決まり）" },
+            { id: 78, kami: "あはぢしま かよふちどりの なくこゑに", kamiKanji: "淡路島 通ふ千鳥の 鳴く声に", shimo: "いくよねざめぬ すまのせきもり", shimoKanji: "いく夜寝覚めぬ 須磨の関守", poet: "源兼昌", kimari: "あはぢ", meaning: "淡路島から通ってくる千鳥の悲しげな鳴き声に、いったい幾夜目を覚ましたことだろう、須磨の関守は。" },
+            { id: 79, kami: "あきかぜに たなびくくもの たえまより", kamiKanji: "秋風に たなびく雲の 絶え間より", shimo: "もれいづるつきの かげのさやけさ", shimoKanji: "もれ出づる月の 影のさやけさ", poet: "左京大夫顕輔", kimari: "あきか", meaning: "秋風に吹かれてたなびく雲の切れ間から、漏れ出てくる月の光のなんと清らかに澄んでいることよ。" },
+            { id: 80, kami: "ながからむ こころもしらず くろかみの", kamiKanji: "長からむ 心も知らず 黒髪の", shimo: "みだれてけさは ものをこそおもへ", shimoKanji: "乱れてけさは ものをこそ思へ", poet: "待賢門院堀河", kimari: "ながか", meaning: "あなたの愛が長く続くかどうかその心も分からないまま、寝起きの黒髪が乱れるように今朝は心も乱れて物思いにふけっています。" },
+            { id: 81, kami: "ほととぎす なきつるかたを ながむれば", kamiKanji: "ほととぎす 鳴きつる方を ながむれば", shimo: "ただありあけの つきぞのこれる", shimoKanji: "ただ有明の 月ぞ残れる", poet: "後徳大寺左大臣", kimari: "ほ", meaning: "ホトトギスが鳴いた方角を急いで眺めてみると、その姿はなく、ただ有明の月が空に残っているばかりだった。（一字決まり）" },
+            { id: 82, kami: "おもひわび さてもいのちは あるものを", kamiKanji: "思ひわび さても命は あるものを", shimo: "うきにたへぬは なみだなりけり", shimoKanji: "憂きにたへぬは 涙なりけり", poet: "道因法師", kimari: "おも", meaning: "恋のつらさに思い悩みながらも、それでも命だけはこうして生きながらえているのに、つらさに耐えきれないのは涙であったのだなあ。" },
+            { id: 83, kami: "よのなかよ みちこそなけれ おもひいる", kamiKanji: "世の中よ 道こそなけれ 思ひ入る", shimo: "やまのおくにも しかぞなくなる", shimoKanji: "山の奥にも 鹿ぞ鳴くなる", poet: "皇太后宮大夫俊成", kimari: "よのなかよ", meaning: "この世の中よ、つらさから逃れる道などどこにもないのだなあ。思い詰めて入った山の奥でさえ、鹿が悲しげに鳴いているのだから。" },
+            { id: 84, kami: "ながらへば またこのごろや しのばれむ", kamiKanji: "ながらへば またこの頃や しのばれむ", shimo: "うしとみしよぞ いまはこひしき", shimoKanji: "憂しと見し世ぞ 今は恋しき", poet: "藤原清輔朝臣", kimari: "ながら", meaning: "これから先も生きながらえたなら、つらいと思っている今この頃でさえ懐かしく思い出されるのだろうか。昔つらいと思った日々が今では恋しいように。" },
+            { id: 85, kami: "よもすがら ものおもふころは あけやらで", kamiKanji: "夜もすがら もの思ふ頃は 明けやらで", shimo: "ねやのひまさへ つれなかりけり", shimoKanji: "閨のひまさへ つれなかりけり", poet: "俊恵法師", kimari: "よも", meaning: "一晩中恋の物思いにふけっている頃は夜がなかなか明けきらず、寝室の戸の隙間さえも白まず冷淡に感じられることだ。" },
+            { id: 86, kami: "なげけとて つきやはものを おもはする", kamiKanji: "嘆けとて 月やはものを 思はする", shimo: "かこちがほなる わがなみだかな", shimoKanji: "かこち顔なる わが涙かな", poet: "西行法師", kimari: "なげけ", meaning: "「嘆け」といって月が私に物思いをさせるのだろうか、いやそうではないのに、まるで月のせいにするような顔でこぼれる私の涙よ。" },
+            { id: 87, kami: "むらさめの つゆもまだひぬ まきのほに", kamiKanji: "村雨の 露もまだひぬ まきの葉に", shimo: "きりたちのぼる あきのゆふぐれ", shimoKanji: "霧立ちのぼる 秋の夕暮れ", poet: "寂蓮法師", kimari: "む", meaning: "にわか雨の露もまだ乾ききっていない槙（まき）の葉に、白い霧が立ちのぼっていく秋の夕暮れの美しさよ。（一字決まり）" },
+            { id: 88, kami: "なにはえの あしのかりねの ひとよゆゑ", kamiKanji: "難波江の 蘆のかりねの ひとよゆゑ", shimo: "みをつくしてや こひわたるべき", shimoKanji: "みをつくしてや 恋ひわたるべき", poet: "皇嘉門院別当", kimari: "なにはえ", meaning: "難波江の蘆の刈り根のひと節のような、ほんの一夜の仮寝の契りのために、私は一生身を尽くして恋い続けなければならないのでしょうか。" },
+            { id: 89, kami: "たまのをよ たえなばたえね ながらへば", kamiKanji: "玉の緒よ 絶えなば絶えね ながらへば", shimo: "しのぶることの よわりもぞする", shimoKanji: "忍ぶることの 弱りもぞする", poet: "式子内親王", kimari: "たま", meaning: "私の命よ、絶えてしまうならいっそ絶えてしまえ。このまま生きながらえていたら、密かに耐え忍ぶ心が弱ってしまうかもしれないから。" },
+            { id: 90, kami: "みせばやな をじまのあまの そでだにも", kamiKanji: "見せばやな 雄島のあまの 袖だにも", shimo: "ぬれにぞぬれし いろはかはらず", shimoKanji: "濡れにぞ濡れし 色は変はらず", poet: "殷富門院大輔", kimari: "みせ", meaning: "あの人に見せてやりたいものです。松島の雄島の漁師の袖でさえ海水に濡れに濡れても色は変わらないのに、私の袖は血の涙で色まで変わってしまったことを。" },
+            { id: 91, kami: "きりぎりす なくやしもよの さむしろに", kamiKanji: "きりぎりす 鳴くや霜夜の さむしろに", shimo: "ころもかたしき ひとりかもねむ", shimoKanji: "衣かたしき ひとりかも寝む", poet: "後京極摂政前太政大臣", kimari: "きり", meaning: "コオロギが寂しく鳴く霜の降りる寒い夜、冷たい寝床に自分の衣の片袖だけを敷いて、今夜もたった一人で寝ることだろうか。" },
+            { id: 92, kami: "わがそでは しほひにみえぬ おきのいしの", kamiKanji: "わが袖は 潮干に見えぬ 沖の石の", shimo: "ひとこそしらね かわくまもなし", shimoKanji: "人こそ知らね 乾く間もなし", poet: "二条院讃岐", kimari: "わがそ", meaning: "私の袖は、引き潮の時でさえ海面に姿を見せない沖の石のように、人は知らないけれど涙で乾く間もありません。" },
+            { id: 93, kami: "よのなかは つねにもがもな なぎさこぐ", kamiKanji: "世の中は 常にもがもな 渚こぐ", shimo: "あまのをぶねの つなでかなしも", shimoKanji: "あまの小舟の 綱手かなしも", poet: "鎌倉右大臣", kimari: "よのなかは", meaning: "この世の中はいつまでも変わらないであってほしいなあ。波打ち際を漕ぐ漁師の小舟が綱で引かれていく景色がこんなにも愛おしいのだから。" },
+            { id: 94, kami: "みよしのの やまのあきかぜ さよふけて", kamiKanji: "み吉野の 山の秋風 さ夜更けて", shimo: "ふるさとさむく ころもうつなり", shimoKanji: "ふるさと寒く 衣うつなり", poet: "参議雅経", kimari: "みよ", meaning: "吉野の山の秋風が吹いて夜が更けると、かつて都のあったこの里は寒々として、どこからか衣を打つ砧（きぬた）の音が聞こえてくる。" },
+            { id: 95, kami: "おほけなく うきよのたみに おほふかな", kamiKanji: "おほけなく うき世の民に おほふかな", shimo: "わがたつそまに すみぞめのそで", shimoKanji: "わが立つ杣に 墨染の袖", poet: "前大僧正慈円", kimari: "おほけ", meaning: "身の程知らずにも、このつらい世の民衆の上に覆いかぶせることだ。私が修行する比叡山から、この墨染めの僧衣の袖を。" },
+            { id: 96, kami: "はなさそふ あらしのにはの ゆきならで", kamiKanji: "花さそふ 嵐の庭の 雪ならで", shimo: "ふりゆくものは わがみなりけり", shimoKanji: "ふりゆくものは わが身なりけり", poet: "入道前太政大臣", kimari: "はなさ", meaning: "桜の花を誘って散らす嵐が吹く庭に雪のように降り積もるのは花びらであって、本当に古びて老いていくのは私自身の身であったのだなあ。" },
+            { id: 97, kami: "こぬひとを まつほのうらの ゆふなぎに", kamiKanji: "来ぬ人を まつほの浦の 夕凪に", shimo: "やくやもしほの みもこがれつつ", shimoKanji: "焼くや藻塩の 身もこがれつつ", poet: "権中納言定家", kimari: "こぬ", meaning: "いくら待っても来ない人を待つ松帆の浦の夕凪に、藻塩を焼く火のように私の身も恋い焦がれ続けています。" },
+            { id: 98, kami: "かぜそよぐ ならのをがはの ゆふぐれは", kamiKanji: "風そよぐ ならの小川の 夕暮れは", shimo: "みそぎぞなつの しるしなりける", shimoKanji: "みそぎぞ夏の しるしなりける", poet: "従二位家隆", kimari: "かぜそ", meaning: "楢の葉に風がそよぐならの小川の夕暮れはすっかり秋の気配だが、夏越の祓（みそぎ）をしていることだけがまだ夏である印なのだなあ。" },
+            { id: 99, kami: "ひともをし ひともうらめし あぢきなく", kamiKanji: "人も惜し 人も恨めし あぢきなく", shimo: "よをおもふゆゑに ものおもふみは", shimoKanji: "世を思ふゆゑに もの思ふ身は", poet: "後鳥羽院", kimari: "ひとも", meaning: "ある人は愛おしく、またある人は恨めしく思われる。むなしく世の中の行く末を憂えるために、あれこれと物思いに沈む私の身にとっては。" },
+            { id: 100, kami: "ももしきや ふるきのきばの しのぶにも", kamiKanji: "ももしきや ふるき軒端の しのぶにも", shimo: "なほあまりある むかしなりけり", shimoKanji: "なほあまりある 昔なりけり", poet: "順徳院", kimari: "もも", meaning: "宮中の古い軒端に生えている忍ぶ草を見ても、懐かしみ慕ってもなお慕いきれないほど素晴らしい昔の御代であったなあ。" }
+        ];
+
+        /**
+         * ============================================================================
+         * Web Audio API 和風サウンドエフェクトシステム
+         * ============================================================================
+         */
+        class JapaneseAudio {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // 拍子木・竹風の心地よいクリック音
+            playClick() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(180, now + 0.06);
+
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.07);
+            }
+
+            // 札を払う音＋琴風の雅な正解和音（平調子・和風ペンタトニック）
+            playCorrect() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                // D5, E5, A5 の和音
+                const freqs = [587.33, 659.25, 880.0];
+                freqs.forEach((f, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    const start = now + idx * 0.045;
+                    osc.frequency.setValueAtTime(f, start);
+
+                    gain.gain.setValueAtTime(0.001, start);
+                    gain.gain.linearRampToValueAtTime(0.22, start + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.55);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.6);
+                });
+            }
+
+            // 控えめなお手つき音（低い鼓風の音）
+            playWrong() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                [160, 125].forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    const start = now + i * 0.11;
+                    osc.frequency.setValueAtTime(f, start);
+                    osc.frequency.exponentialRampToValueAtTime(75, start + 0.14);
+
+                    // ローパスフィルタで角を丸くする
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.value = 400;
+
+                    gain.gain.setValueAtTime(0.22, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.15);
+
+                    osc.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.16);
+                });
+            }
+
+            // 結果発表のファンファーレ風和音
+            playFanfare() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const notes = [440, 587.33, 659.25, 880, 1174.66];
+                notes.forEach((f, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    const start = now + idx * 0.08;
+                    osc.frequency.setValueAtTime(f, start);
+
+                    gain.gain.setValueAtTime(0.2, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.8);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.85);
+                });
+            }
+        }
+
+        const sound = new JapaneseAudio();
+
+        /**
+         * ============================================================================
+         * アプリケーション状態管理
+         * ============================================================================
+         */
+        const STORAGE_KEY = 'hyakunin_isshu_mastered_v1';
+
+        const state = {
+            currentView: 'home',
+            masteredIds: new Set(),
+            questionCount: 5,
+            karutaDiff: 4, // 4, 8, 12枚
+            yomiSpeed: 220, // 上の句1文字あたりの表示間隔(ms): 320(超ゆっくり), 220(ゆっくり), 130(標準)
+            hideShimoInBook: false,
+            lastMode: null, // 'karuta' or 'quiz'
+            // カルタモード進行状態
+            karuta: {
+                questions: [],
+                boardCards: [],
+                currentIndex: 0,
+                score: 0,
+                penalties: 0,
+                correctCount: 0,
+                startTime: 0,
+                questionStartTime: 0,
+                timerInterval: null,
+                yomiInterval: null,
+                hintUsed: false,
+                locked: false,
+                history: [] // { poem, isCorrect, penaltyCount }
+            },
+            // クイズモード進行状態
+            quiz: {
+                type: 'kimari-to-shimo',
+                questions: [],
+                currentIndex: 0,
+                correctCount: 0,
+                startTime: 0,
+                answered: false,
+                history: []
+            }
+        };
+
+        /**
+         * ============================================================================
+         * 初期化・永続化・画面遷移
+         * ============================================================================
+         */
+        window.addEventListener('DOMContentLoaded', () => {
+            loadMasteredData();
+            updateMasteredUI();
+        });
+
+        function loadMasteredData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const arr = JSON.parse(raw);
+                    if (Array.isArray(arr)) {
+                        state.masteredIds = new Set(arr);
+                    }
+                }
+            } catch (e) {
+                console.warn('進捗データの読み込みに失敗しました:', e);
+            }
+        }
+
+        function saveMasteredData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify([...state.masteredIds]));
+            } catch (e) {
+                console.warn('進捗データの保存に失敗しました:', e);
+            }
+            updateMasteredUI();
+        }
+
+        function updateMasteredUI() {
+            const count = state.masteredIds.size;
+            const headerEl = document.getElementById('header-mastered-count');
+            const homeEl = document.getElementById('home-mastered-count');
+            const barEl = document.getElementById('home-progress-bar');
+
+            if (headerEl) headerEl.textContent = `${count} / 100首`;
+            if (homeEl) homeEl.textContent = count;
+            if (barEl) barEl.style.width = `${count}%`;
+        }
+
+        function toggleMastered(id, checkboxEl) {
+            sound.playClick();
+            if (state.masteredIds.has(id)) {
+                state.masteredIds.delete(id);
+            } else {
+                state.masteredIds.add(id);
+            }
+            saveMasteredData();
+            if (state.currentView === 'book') {
+                renderBookList();
+            }
+        }
+
+        function toggleMute() {
+            sound.muted = !sound.muted;
+            document.getElementById('sound-icon').textContent = sound.muted ? '🔇' : '🔊';
+            document.getElementById('sound-label').textContent = sound.muted ? '消音中' : '効果音ON';
+            if (!sound.muted) sound.playClick();
+        }
+
+        function navigateTo(viewName) {
+            sound.playClick();
+            // タイマー停止処理
+            clearInterval(state.karuta.timerInterval);
+            clearInterval(state.karuta.yomiInterval);
+
+            const views = ['home', 'karuta', 'quiz', 'result', 'book'];
+            views.forEach(v => {
+                document.getElementById(`view-${v}`).classList.add('hidden');
+            });
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+            state.currentView = viewName;
+
+            const homeBtn = document.getElementById('home-btn');
+            if (viewName === 'home') {
+                homeBtn.classList.add('hidden');
+                updateMasteredUI();
+            } else {
+                homeBtn.classList.remove('hidden');
+            }
+
+            if (viewName === 'book') {
+                renderBookList();
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // カスタムモーダル表示
+        function showModal(title, message, buttons) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = message;
+            const btnContainer = document.getElementById('modal-buttons');
+            btnContainer.innerHTML = '';
+            buttons.forEach(b => {
+                const btn = document.createElement('button');
+                btn.textContent = b.label;
+                btn.className = b.primary
+                    ? 'px-4 py-2 rounded-xl bg-enji text-white font-bold text-sm hover:bg-enjiLight'
+                    : 'px-4 py-2 rounded-xl bg-washiDark text-sumi font-bold text-sm hover:bg-kin/30';
+                btn.onclick = () => {
+                    document.getElementById('custom-modal').classList.add('hidden');
+                    if (b.onClick) b.onClick();
+                };
+                btnContainer.appendChild(btn);
+            });
+            document.getElementById('custom-modal').classList.remove('hidden');
+        }
+
+        /**
+         * ============================================================================
+         * 出題設定ヘルパー
+         * ============================================================================
+         */
+        function selectQuestionCount(num) {
+            sound.playClick();
+            state.questionCount = num;
+            document.querySelectorAll('.q-count-btn').forEach(btn => {
+                const c = parseInt(btn.dataset.count, 10);
+                if (c === num) {
+                    btn.className = 'q-count-btn p-2.5 rounded-xl border-2 border-matcha bg-matcha text-white font-bold text-sm transition-all';
+                } else {
+                    btn.className = 'q-count-btn p-2.5 rounded-xl border-2 border-matcha/30 bg-washi text-sumi font-bold text-sm hover:border-matcha transition-all';
+                }
+            });
+        }
+
+        function setKarutaDiff(num) {
+            sound.playClick();
+            state.karutaDiff = num;
+            [4, 8, 12].forEach(d => {
+                const btn = document.getElementById(`diff-btn-${d}`);
+                if (d === num) {
+                    btn.className = 'diff-btn py-2 px-1 rounded-lg border-2 border-enji bg-enji text-white text-xs font-bold';
+                } else {
+                    btn.className = 'diff-btn py-2 px-1 rounded-lg border-2 border-enji/30 bg-washi text-sumi text-xs font-bold hover:border-enji';
+                }
+            });
+        }
+
+        // 上の句の読み上げスピード切替（ホーム画面・カルタプレイ画面共通同期）
+        function setYomiSpeed(ms) {
+            sound.playClick();
+            state.yomiSpeed = ms;
+            document.querySelectorAll('.yomi-speed-btn').forEach(btn => {
+                const speed = parseInt(btn.dataset.speed, 10);
+                const isCardBtn = btn.classList.contains('py-1.5');
+                if (isCardBtn) {
+                    btn.className = speed === ms
+                        ? 'yomi-speed-btn py-1.5 px-1 rounded-lg border-2 border-matcha bg-matcha text-white text-xs font-bold'
+                        : 'yomi-speed-btn py-1.5 px-1 rounded-lg border-2 border-matcha/30 bg-washi text-sumi text-xs font-bold hover:border-matcha';
+                } else {
+                    btn.className = speed === ms
+                        ? 'yomi-speed-btn px-2 py-1 rounded-md font-bold bg-matcha text-white transition-colors'
+                        : 'yomi-speed-btn px-2 py-1 rounded-md font-bold text-sumi hover:bg-kin/20 transition-colors';
+                }
+            });
+        }
+
+        // 出題範囲に基づいて歌のプールを取得
+        function getFilteredPoemPool() {
+            const range = document.getElementById('setting-range').value;
+            let pool = [];
+
+            if (range === 'all') {
+                pool = [...HYAKUNIN_ISSHU];
+            } else if (range === 'unmastered') {
+                pool = HYAKUNIN_ISSHU.filter(p => !state.masteredIds.has(p.id));
+            } else if (range.startsWith('kimari-')) {
+                const kType = range.replace('kimari-', '');
+                if (kType === '1') pool = HYAKUNIN_ISSHU.filter(p => p.kimari.length === 1);
+                else if (kType === '2') pool = HYAKUNIN_ISSHU.filter(p => p.kimari.length === 2);
+                else if (kType === '3') pool = HYAKUNIN_ISSHU.filter(p => p.kimari.length === 3);
+                else pool = HYAKUNIN_ISSHU.filter(p => p.kimari.length >= 4);
+            } else if (range.includes('-')) {
+                const [start, end] = range.split('-').map(Number);
+                pool = HYAKUNIN_ISSHU.filter(p => p.id >= start && p.id <= end);
+            }
+
+            return pool;
+        }
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        /**
+         * ============================================================================
+         * 1. 取り札カルタモード ロジック
+         * ============================================================================
+         */
+        function startKarutaMode() {
+            const pool = getFilteredPoemPool();
+            if (pool.length === 0) {
+                showModal('出題できる歌がありません', '選択した範囲（未習得のみ等）に該当する歌が0首です。別の範囲を選択してください。', [
+                    { label: '閉じる', primary: true }
+                ]);
+                return;
+            }
+
+            state.lastMode = 'karuta';
+            const qCount = Math.min(state.questionCount, pool.length);
+            const selectedQuestions = shuffleArray(pool).slice(0, qCount);
+
+            // 場に並べる札（正解札を含む全karutaDiff枚）を用意
+            // 出題数が場の枚数より多い場合は、最初の場の枚数分だけ並べ、取った札が空になる形式にする
+            const boardSize = Math.max(state.karutaDiff, qCount);
+            const actualBoardCount = Math.min(12, Math.max(state.karutaDiff, qCount));
+            const distractors = shuffleArray(HYAKUNIN_ISSHU.filter(p => !selectedQuestions.some(q => q.id === p.id)));
+            const boardCards = shuffleArray([
+                ...selectedQuestions,
+                ...distractors.slice(0, Math.max(0, actualBoardCount - selectedQuestions.length))
+            ]);
+
+            state.karuta = {
+                questions: selectedQuestions,
+                boardCards: boardCards,
+                currentIndex: 0,
+                score: 0,
+                penalties: 0,
+                correctCount: 0,
+                startTime: performance.now(),
+                questionStartTime: 0,
+                timerInterval: null,
+                yomiInterval: null,
+                hintUsed: false,
+                locked: false,
+                currentPenalty: 0,
+                history: []
+            };
+
+            navigateTo('karuta');
+            document.getElementById('karuta-q-total').textContent = qCount;
+            renderKarutaBoard();
+            loadKarutaQuestion();
+
+            // 経過時間タイマー開始
+            state.karuta.timerInterval = setInterval(() => {
+                const elapsed = (performance.now() - state.karuta.startTime) / 1000;
+                document.getElementById('karuta-timer').textContent = elapsed.toFixed(1);
+            }, 100);
+        }
+
+        function renderKarutaBoard() {
+            const board = document.getElementById('karuta-board');
+            board.innerHTML = '';
+
+            const count = state.karuta.boardCards.length;
+            // 枚数に応じたレスポンシブグリッド列数
+            if (count <= 4) {
+                board.className = 'grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 justify-items-center py-2 max-w-3xl mx-auto';
+            } else if (count <= 8) {
+                board.className = 'grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-5 justify-items-center py-2 max-w-4xl mx-auto';
+            } else {
+                board.className = 'grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5 sm:gap-4 justify-items-center py-2';
+            }
+
+            state.karuta.boardCards.forEach(poem => {
+                const btn = document.createElement('button');
+                btn.id = `fuda-card-${poem.id}`;
+                btn.type = 'button';
+                btn.onclick = () => handleKarutaCardClick(poem.id);
+                btn.className = 'torifuda w-24 h-36 sm:w-28 sm:h-44 md:w-32 md:h-48 rounded-lg p-2 sm:p-3 flex items-center justify-center cursor-pointer focus:outline-none';
+
+                // 下の句を2行の縦書きに整形（上の句の後の2句分）
+                const parts = poem.shimo.split(' ');
+                const line1 = parts[0] || '';
+                const line2 = parts[1] || '';
+
+                btn.innerHTML = `
+                    <div class="tategaki text-sumi font-bold text-sm sm:text-base md:text-lg tracking-widest flex flex-col justify-center items-center h-full">
+                        <span>${line1}</span>
+                        <span class="mt-2">${line2}</span>
+                    </div>
+                `;
+                board.appendChild(btn);
+            });
+        }
+
+        function loadKarutaQuestion() {
+            const k = state.karuta;
+            if (k.currentIndex >= k.questions.length) {
+                finishKarutaGame();
+                return;
+            }
+
+            const currentPoem = k.questions[k.currentIndex];
+            k.locked = false;
+            k.hintUsed = false;
+            k.currentPenalty = 0;
+            k.questionStartTime = performance.now();
+
+            document.getElementById('karuta-q-num').textContent = k.currentIndex + 1;
+            document.getElementById('karuta-score').textContent = k.score;
+            document.getElementById('karuta-penalty').textContent = k.penalties;
+            document.getElementById('karuta-hint-badge').classList.add('hidden');
+            document.getElementById('karuta-hint-btn').disabled = false;
+            document.getElementById('karuta-hint-btn').classList.remove('opacity-40');
+
+            const fbEl = document.getElementById('karuta-feedback-msg');
+            fbEl.textContent = '';
+            fbEl.className = 'h-6 mt-2 text-sm font-bold';
+
+            // 上の句を1文字ずつ読み上げ風アニメーション表示
+            const yomiEl = document.getElementById('karuta-yomi-text');
+            yomiEl.innerHTML = '';
+            clearInterval(k.yomiInterval);
+            const chars = Array.from(currentPoem.kami);
+            let idx = 0;
+
+            k.yomiInterval = setInterval(() => {
+                if (idx < chars.length) {
+                    const span = document.createElement('span');
+                    span.textContent = chars[idx] === ' ' ? '　' : chars[idx];
+                    span.className = 'char-fade';
+                    yomiEl.appendChild(span);
+                    idx++;
+                } else {
+                    clearInterval(k.yomiInterval);
+                }
+            }, state.yomiSpeed); // 設定された読み上げ速度（デフォルト220ms/文字）でゆっくり表示
+        }
+
+        function showKarutaHint() {
+            const k = state.karuta;
+            if (k.locked || k.hintUsed) return;
+            sound.playClick();
+            k.hintUsed = true;
+            const currentPoem = k.questions[k.currentIndex];
+            document.getElementById('karuta-hint-text').textContent = `「${currentPoem.kimari}」`;
+            document.getElementById('karuta-hint-badge').classList.remove('hidden');
+            const btn = document.getElementById('karuta-hint-btn');
+            btn.disabled = true;
+            btn.classList.add('opacity-40');
+        }
+
+        function handleKarutaCardClick(clickedId) {
+            const k = state.karuta;
+            if (k.locked) return;
+
+            const currentPoem = k.questions[k.currentIndex];
+            const cardEl = document.getElementById(`fuda-card-${clickedId}`);
+            const fbEl = document.getElementById('karuta-feedback-msg');
+
+            if (clickedId === currentPoem.id) {
+                // 正解！
+                k.locked = true;
+                clearInterval(k.yomiInterval);
+                sound.playCorrect();
+
+                // 全文即座に表示
+                document.getElementById('karuta-yomi-text').textContent = currentPoem.kami;
+
+                // 反応速度に応じたスコア計算（最大150点、ヒント使用時減点）
+                const reactionSec = (performance.now() - k.questionStartTime) / 1000;
+                const speedBonus = Math.max(0, Math.round((5 - reactionSec) * 10));
+                const basePoint = k.hintUsed ? 70 : 100;
+                const gained = basePoint + speedBonus;
+
+                k.score += gained;
+                if (k.currentPenalty === 0) k.correctCount++;
+
+                k.history.push({
+                    poem: currentPoem,
+                    isCorrect: k.currentPenalty === 0
+                });
+
+                cardEl.classList.add('fuda-correct');
+                fbEl.textContent = `✨ 正解！ +${gained}点（${currentPoem.poet}）`;
+                fbEl.className = 'h-6 mt-2 text-sm font-bold text-matcha';
+                document.getElementById('karuta-score').textContent = k.score;
+
+                setTimeout(() => {
+                    cardEl.classList.remove('fuda-correct');
+                    cardEl.classList.add('fuda-taken');
+                    cardEl.disabled = true;
+                    k.currentIndex++;
+                    loadKarutaQuestion();
+                }, 850);
+
+            } else {
+                // お手つき！
+                sound.playWrong();
+                k.penalties++;
+                k.currentPenalty++;
+                k.score = Math.max(0, k.score - 20);
+
+                document.getElementById('karuta-score').textContent = k.score;
+                document.getElementById('karuta-penalty').textContent = k.penalties;
+
+                cardEl.classList.remove('fuda-wrong');
+                void cardEl.offsetWidth; // リフロー強制
+                cardEl.classList.add('fuda-wrong');
+
+                fbEl.textContent = '💦 お手つき！ -20点（別の札を探しましょう）';
+                fbEl.className = 'h-6 mt-2 text-sm font-bold text-enji';
+            }
+        }
+
+        function finishKarutaGame() {
+            clearInterval(state.karuta.timerInterval);
+            clearInterval(state.karuta.yomiInterval);
+            sound.playFanfare();
+
+            const totalTime = ((performance.now() - state.karuta.startTime) / 1000).toFixed(1);
+            showResultScreen({
+                correct: state.karuta.correctCount,
+                total: state.karuta.questions.length,
+                metricLabel: '総合得点',
+                metricValue: `${state.karuta.score}点`,
+                time: `${totalTime}s`,
+                history: state.karuta.history
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 2. 決まり字クイズモード ロジック
+         * ============================================================================
+         */
+        function startQuizMode() {
+            const pool = getFilteredPoemPool();
+            if (pool.length === 0) {
+                showModal('出題できる歌がありません', '選択した範囲に該当する歌が0首です。別の範囲を選択してください。', [
+                    { label: '閉じる', primary: true }
+                ]);
+                return;
+            }
+
+            state.lastMode = 'quiz';
+            const qType = document.getElementById('quiz-type-select').value;
+            const qCount = Math.min(state.questionCount, pool.length);
+            const selectedQuestions = shuffleArray(pool).slice(0, qCount);
+
+            state.quiz = {
+                type: qType,
+                questions: selectedQuestions,
+                currentIndex: 0,
+                correctCount: 0,
+                startTime: performance.now(),
+                answered: false,
+                history: []
+            };
+
+            const labels = {
+                'kimari-to-shimo': '決まり字 → 下の句',
+                'kami-to-shimo': '上の句 → 下の句',
+                'shimo-to-kimari': '下の句 → 決まり字',
+                'poem-to-poet': '上の句 → 歌人'
+            };
+
+            navigateTo('quiz');
+            document.getElementById('quiz-q-total').textContent = qCount;
+            document.getElementById('quiz-mode-label').textContent = labels[qType];
+            renderQuizQuestion();
+        }
+
+        function renderQuizQuestion() {
+            const qz = state.quiz;
+            if (qz.currentIndex >= qz.questions.length) {
+                finishQuizGame();
+                return;
+            }
+
+            const poem = qz.questions[qz.currentIndex];
+            qz.answered = false;
+
+            document.getElementById('quiz-q-num').textContent = qz.currentIndex + 1;
+            document.getElementById('quiz-correct-count').textContent = qz.correctCount;
+            document.getElementById('quiz-explanation-box').classList.add('hidden');
+
+            const subLabel = document.getElementById('quiz-sub-label');
+            const promptMain = document.getElementById('quiz-prompt-main');
+            const promptExtra = document.getElementById('quiz-prompt-extra');
+
+            // 出題形式ごとの問題文設定
+            if (qz.type === 'kimari-to-shimo') {
+                subLabel.textContent = `この「決まり字（${poem.kimari.length}字決まり）」から始まる歌の下の句は？`;
+                promptMain.textContent = poem.kimari;
+                promptMain.className = 'font-mincho text-4xl sm:text-6xl font-extrabold text-enji tracking-widest border-b-4 border-kin pb-2 px-6';
+                promptExtra.textContent = `ヒント：${poem.poet} の歌（第${poem.id}番）`;
+            } else if (qz.type === 'kami-to-shimo') {
+                subLabel.textContent = 'この上の句に続く「下の句」はどれ？';
+                promptMain.textContent = poem.kami;
+                promptMain.className = 'font-mincho text-xl sm:text-3xl font-bold text-sumi tracking-wider leading-relaxed';
+                promptExtra.textContent = `${poem.kamiKanji}`;
+            } else if (qz.type === 'shimo-to-kimari') {
+                subLabel.textContent = 'この下の句に対応する「決まり字」はどれ？';
+                promptMain.textContent = poem.shimo;
+                promptMain.className = 'font-mincho text-xl sm:text-3xl font-bold text-matcha tracking-wider leading-relaxed';
+                promptExtra.textContent = `${poem.shimoKanji}`;
+            } else {
+                subLabel.textContent = 'この歌を詠んだ「歌人」は誰？';
+                promptMain.textContent = poem.kami;
+                promptMain.className = 'font-mincho text-xl sm:text-2xl font-bold text-sumi tracking-wider leading-relaxed';
+                promptExtra.textContent = poem.shimo;
+            }
+
+            // 4択生成（重複のない誤答を3つ抽出）
+            const others = shuffleArray(HYAKUNIN_ISSHU.filter(p => p.id !== poem.id));
+            const uniqueDistractors = [];
+            const usedTexts = new Set([getOptionText(poem, qz.type)]);
+
+            for (const cand of others) {
+                const txt = getOptionText(cand, qz.type);
+                if (!usedTexts.has(txt)) {
+                    usedTexts.add(txt);
+                    uniqueDistractors.push(cand);
+                }
+                if (uniqueDistractors.length === 3) break;
+            }
+
+            const options = shuffleArray([poem, ...uniqueDistractors]);
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = '';
+
+            options.forEach((optPoem, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.id = `quiz-opt-${optPoem.id}`;
+                btn.onclick = () => handleQuizAnswer(optPoem.id);
+                btn.className = 'quiz-opt-btn p-4 rounded-xl bg-white border-2 border-kin/60 hover:border-enji hover:bg-washi text-left font-mincho font-bold text-base sm:text-lg text-sumi shadow-sm transition-all flex items-center gap-3';
+
+                const badge = ['一', '二', '三', '四'][idx];
+                const labelText = getOptionText(optPoem, qz.type);
+
+                btn.innerHTML = `
+                    <span class="w-7 h-7 rounded-full bg-washiDark text-sumi text-xs font-sans flex items-center justify-center shrink-0 border border-kin/50">${badge}</span>
+                    <span>${labelText}</span>
+                `;
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function getOptionText(poem, qType) {
+            if (qType === 'kimari-to-shimo' || qType === 'kami-to-shimo') return poem.shimo;
+            if (qType === 'shimo-to-kimari') return `「${poem.kimari}」（${poem.kimari.length}字決まり）`;
+            return poem.poet;
+        }
+
+        function handleQuizAnswer(selectedId) {
+            const qz = state.quiz;
+            if (qz.answered) return;
+            qz.answered = true;
+
+            const poem = qz.questions[qz.currentIndex];
+            const isCorrect = selectedId === poem.id;
+
+            if (isCorrect) {
+                sound.playCorrect();
+                qz.correctCount++;
+                document.getElementById('quiz-correct-count').textContent = qz.correctCount;
+            } else {
+                sound.playWrong();
+            }
+
+            qz.history.push({ poem, isCorrect });
+
+            // ボタンのスタイル更新
+            document.querySelectorAll('.quiz-opt-btn').forEach(btn => {
+                btn.disabled = true;
+                const btnId = parseInt(btn.id.replace('quiz-opt-', ''), 10);
+                if (btnId === poem.id) {
+                    btn.className = 'quiz-opt-btn p-4 rounded-xl bg-matcha text-white border-2 border-matcha text-left font-mincho font-bold text-base sm:text-lg shadow flex items-center gap-3';
+                } else if (btnId === selectedId && !isCorrect) {
+                    btn.className = 'quiz-opt-btn p-4 rounded-xl bg-enji/15 text-enji border-2 border-enji text-left font-mincho font-bold text-base sm:text-lg flex items-center gap-3';
+                } else {
+                    btn.classList.add('opacity-50');
+                }
+            });
+
+            // 解説表示
+            const resBadge = document.getElementById('quiz-result-badge');
+            resBadge.textContent = isCorrect ? '⭕ 正解です！お見事！' : '❌ 残念！不正解…';
+            resBadge.className = isCorrect ? 'font-bold text-base text-matcha' : 'font-bold text-base text-enji';
+
+            document.getElementById('quiz-poem-number').textContent = `第${poem.id}番 ｜ 決まり字：「${poem.kimari}」`;
+            document.getElementById('quiz-full-poem').textContent = `${poem.kamiKanji}　${poem.shimoKanji}`;
+            document.getElementById('quiz-poet-name').textContent = `歌人：${poem.poet}`;
+            document.getElementById('quiz-meaning').textContent = `【現代語訳】${poem.meaning}`;
+
+            document.getElementById('quiz-explanation-box').classList.remove('hidden');
+        }
+
+        function nextQuizQuestion() {
+            sound.playClick();
+            state.quiz.currentIndex++;
+            renderQuizQuestion();
+        }
+
+        function finishQuizGame() {
+            sound.playFanfare();
+            const totalTime = ((performance.now() - state.quiz.startTime) / 1000).toFixed(1);
+            const rate = Math.round((state.quiz.correctCount / state.quiz.questions.length) * 100);
+
+            showResultScreen({
+                correct: state.quiz.correctCount,
+                total: state.quiz.questions.length,
+                metricLabel: '正答率',
+                metricValue: `${rate}%`,
+                time: `${totalTime}s`,
+                history: state.quiz.history
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 3. 結果発表画面・リトライ処理
+         * ============================================================================
+         */
+        function showResultScreen(data) {
+            navigateTo('result');
+
+            const ratio = data.correct / data.total;
+            let rankTitle = '伸びしろ十分！稽古を続けましょう';
+            if (ratio === 1) rankTitle = '✨ 全問正解！まさにかるた名人級 ✨';
+            else if (ratio >= 0.8) rankTitle = '🌸 見事な腕前！歌人免許皆伝 🌸';
+            else if (ratio >= 0.5) rankTitle = '🎋 なかなかの健闘！あと一歩 🎋';
+
+            document.getElementById('result-rank-title').textContent = rankTitle;
+            document.getElementById('res-correct').textContent = data.correct;
+            document.getElementById('res-total').textContent = data.total;
+            document.getElementById('res-metric-label').textContent = data.metricLabel;
+            document.getElementById('res-metric-value').textContent = data.metricValue;
+            document.getElementById('res-time').textContent = data.time;
+
+            const listEl = document.getElementById('result-review-list');
+            listEl.innerHTML = '';
+
+            data.history.forEach(item => {
+                const p = item.poem;
+                const isMastered = state.masteredIds.has(p.id);
+                const card = document.createElement('div');
+                card.className = `p-4 rounded-xl border-2 ${item.isCorrect ? 'border-matcha/40 bg-washi/60' : 'border-enji/50 bg-enji/5'} flex flex-col sm:flex-row sm:items-center justify-between gap-3`;
+
+                card.innerHTML = `
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded text-xs font-bold ${item.isCorrect ? 'bg-matcha text-white' : 'bg-enji text-white'}">
+                                ${item.isCorrect ? '正解' : '要復習'}
+                            </span>
+                            <span class="text-xs font-bold text-sumiLight">第${p.id}番 ｜ 決まり字：<strong class="text-enji">${p.kimari}</strong></span>
+                            <span class="text-xs text-sumiLight">（${p.poet}）</span>
+                        </div>
+                        <p class="font-mincho font-bold text-sm sm:text-base text-sumi">
+                            ${highlightKimari(p.kami, p.kimari)}　<span class="text-matcha">${p.shimo}</span>
+                        </p>
+                        <p class="text-xs text-sumiLight">${p.meaning}</p>
+                    </div>
+                    <label class="flex items-center gap-2 shrink-0 cursor-pointer bg-white px-3 py-2 rounded-lg border border-kin/50 hover:bg-washi">
+                        <input type="checkbox" ${isMastered ? 'checked' : ''} onchange="toggleMastered(${p.id}, this)" class="w-4 h-4 accent-matcha">
+                        <span class="text-xs font-bold text-sumi">覚えた！</span>
+                    </label>
+                `;
+                listEl.appendChild(card);
+            });
+        }
+
+        function retryLastGame() {
+            if (state.lastMode === 'karuta') startKarutaMode();
+            else if (state.lastMode === 'quiz') startQuizMode();
+            else navigateTo('home');
+        }
+
+        /**
+         * ============================================================================
+         * 4. 百人一首一覧・暗記帳モード ロジック
+         * ============================================================================
+         */
+        function highlightKimari(kamiText, kimari) {
+            if (kamiText.startsWith(kimari)) {
+                const rest = kamiText.slice(kimari.length);
+                return `<span class="text-enji underline decoration-kin decoration-2 font-extrabold">${kimari}</span>${rest}`;
+            }
+            return kamiText;
+        }
+
+        function toggleHideShimo() {
+            sound.playClick();
+            state.hideShimoInBook = !state.hideShimoInBook;
+            const btn = document.getElementById('toggle-hide-shimo-btn');
+            if (state.hideShimoInBook) {
+                btn.textContent = '👁 下の句を表示する';
+                btn.className = 'px-3.5 py-2 rounded-xl bg-enji text-white text-xs sm:text-sm font-bold shadow hover:bg-enjiLight transition-colors';
+            } else {
+                btn.textContent = '🙈 下の句を隠す（暗記テスト）';
+                btn.className = 'px-3.5 py-2 rounded-xl bg-matcha text-white text-xs sm:text-sm font-bold shadow hover:bg-matchaLight transition-colors';
+            }
+            renderBookList();
+        }
+
+        function renderBookList() {
+            const search = document.getElementById('book-search').value.trim().toLowerCase();
+            const sortType = document.getElementById('book-sort').value;
+            const statusFilter = document.getElementById('book-filter-status').value;
+            const kimariFilter = document.getElementById('book-filter-kimari').value;
+
+            let list = [...HYAKUNIN_ISSHU];
+
+            // フィルター適用
+            if (statusFilter === 'mastered') {
+                list = list.filter(p => state.masteredIds.has(p.id));
+            } else if (statusFilter === 'unmastered') {
+                list = list.filter(p => !state.masteredIds.has(p.id));
+            }
+
+            if (kimariFilter !== 'all') {
+                const kLen = parseInt(kimariFilter, 10);
+                list = list.filter(p => p.kimari.length === kLen);
+            }
+
+            if (search) {
+                list = list.filter(p =>
+                    String(p.id) === search ||
+                    p.kami.includes(search) ||
+                    p.kamiKanji.includes(search) ||
+                    p.shimo.includes(search) ||
+                    p.shimoKanji.includes(search) ||
+                    p.poet.includes(search) ||
+                    p.kimari.includes(search)
+                );
+            }
+
+            // ソート適用
+            if (sortType === 'kimari') {
+                list.sort((a, b) => a.kimari.localeCompare(b.kimari, 'ja'));
+            } else if (sortType === 'kimariLen') {
+                list.sort((a, b) => a.kimari.length - b.kimari.length || a.id - b.id);
+            } else {
+                list.sort((a, b) => a.id - b.id);
+            }
+
+            document.getElementById('book-showing-count').textContent = `表示中: ${list.length} 首`;
+
+            const container = document.getElementById('book-list-container');
+            container.innerHTML = '';
+
+            if (list.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl p-10 text-center border border-kin/50 text-sumiLight">
+                        条件に一致する歌が見つかりませんでした。検索条件を変更してください。
+                    </div>
+                `;
+                return;
+            }
+
+            list.forEach(p => {
+                const isMastered = state.masteredIds.has(p.id);
+                const card = document.createElement('div');
+                card.className = `bg-white rounded-2xl p-5 border-2 transition-all shadow-sm flex flex-col justify-between gap-3 ${isMastered ? 'border-matcha bg-matcha/[0.03]' : 'border-kin/50'}`;
+
+                const shimoHtml = state.hideShimoInBook
+                    ? `<button type="button" onclick="this.outerHTML='<span class=\\'text-matcha font-bold\\'>${p.shimo}</span>'" class="px-3 py-1 rounded bg-sumi text-kinLight text-xs font-sans font-bold hover:bg-sumiLight">タップして下の句を表示</button>`
+                    : `<span class="text-matcha font-bold">${p.shimo}</span>`;
+
+                card.innerHTML = `
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between border-b border-washiDark pb-2">
+                            <div class="flex items-center gap-2">
+                                <span class="w-7 h-7 rounded-lg bg-enji text-white font-mincho font-bold text-xs flex items-center justify-center">${p.id}</span>
+                                <span class="px-2.5 py-0.5 rounded-full bg-enji/10 text-enji text-xs font-bold">
+                                    ${p.kimari.length}字決まり：「${p.kimari}」
+                                </span>
+                            </div>
+                            <span class="font-mincho text-xs sm:text-sm font-bold text-sumiLight">${p.poet}</span>
+                        </div>
+
+                        <div class="pt-1 space-y-1">
+                            <p class="font-mincho text-base sm:text-lg font-bold text-sumi leading-relaxed">
+                                ${highlightKimari(p.kami, p.kimari)}
+                            </p>
+                            <p class="font-mincho text-base sm:text-lg leading-relaxed">
+                                ${shimoHtml}
+                            </p>
+                            <p class="text-[11px] text-sumiLight font-mincho">
+                                （漢字表記：${p.kamiKanji}　${state.hideShimoInBook ? '＊＊＊＊＊' : p.shimoKanji}）
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 border-t border-washiDark flex items-end justify-between gap-3">
+                        <p class="text-xs text-sumiLight leading-relaxed flex-1">
+                            ${p.meaning}
+                        </p>
+                        <label class="flex items-center gap-1.5 shrink-0 cursor-pointer px-3 py-1.5 rounded-lg border ${isMastered ? 'bg-matcha text-white border-matcha' : 'bg-washi text-sumi border-kin/60 hover:bg-washiDark'} transition-colors">
+                            <input type="checkbox" ${isMastered ? 'checked' : ''} onchange="toggleMastered(${p.id}, this)" class="w-4 h-4 accent-kin">
+                            <span class="text-xs font-bold">覚えた！</span>
+                        </label>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function resetMasteredConfirm() {
+            showModal(
+                '習得データのリセット確認',
+                'これまでにチェックした「覚えた！（習得済み）」の記録をすべて消去して0首に戻しますか？',
+                [
+                    { label: 'キャンセル', primary: false },
+                    {
+                        label: 'リセットする',
+                        primary: true,
+                        onClick: () => {
+                            state.masteredIds.clear();
+                            saveMasteredData();
+                            renderBookList();
+                        }
+                    }
+                ]
+            );
+        }
+    </script>
+</body>
+</html>
